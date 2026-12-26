@@ -7,7 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,7 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Divider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -40,12 +39,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,19 +88,76 @@ fun ReaderScreen(
         panOffset = Offset.Zero
     }
 
-    Box(
+    // Column layout: TopAppBar at top, content fills middle, bottom at bottom
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .background(ReadleBackground)
     ) {
-        // ===== IMAGE AREA =====
+        // ===== TOP BAR =====
+        AnimatedVisibility(
+            visible = showControls,
+            enter = fadeIn(animationSpec = tween(200)) + slideInVertically(initialOffsetY = { it / 4 }),
+            exit = fadeOut(animationSpec = tween(200)) + slideOutVertically(targetOffsetY = { it / 4 })
+        ) {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = book?.title ?: "Reading",
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Text("‹", style = MaterialTheme.typography.titleLarge)
+                    }
+                },
+                actions = {
+                    IconButton(
+                        onClick = { zoom = (zoom - 0.25f).coerceAtLeast(1f) },
+                        enabled = zoom > 1f
+                    ) {
+                        Text(
+                            text = "−",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (zoom > 1f) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
+                        )
+                    }
+                    Text(
+                        text = "${(zoom * 100).toInt()}%",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = ReadleTextPrimary,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                    IconButton(
+                        onClick = { zoom = (zoom + 0.25f).coerceAtMost(5f) },
+                        enabled = zoom < 5f
+                    ) {
+                        Text(
+                            text = "+",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (zoom < 5f) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
+                        )
+                    }
+                    IconButton(onClick = {}) {
+                        Text(
+                            text = if (book?.isFavorite == true) "❤" else "♡",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (book?.isFavorite == true) Color(0xFFFF5252) else ReadleTextPrimary
+                        )
+                    }
+                }
+            )
+        }
+
+        // ===== CONTENT AREA — fills remaining space =====
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .clickable {
-                    showControls = !showControls
-                },
-            contentAlignment = Alignment.Center
+                .weight(1f)
+                .fillMaxWidth()
         ) {
             val currentPageData = state.pages[currentPage]
             val nextPageData = state.pages[currentPage + 1]
@@ -146,65 +202,14 @@ fun ReaderScreen(
                     androidx.compose.material3.CircularProgressIndicator(color = ReadlePrimary, strokeWidth = 3.dp)
                 }
             }
-        }
 
-        // ===== TOP BAR =====
-        AnimatedVisibility(
-            visible = showControls,
-            enter = fadeIn(animationSpec = tween(200)) + slideInVertically(initialOffsetY = { it / 4 }),
-            exit = fadeOut(animationSpec = tween(200)) + slideOutVertically(targetOffsetY = { it / 4 })
-        ) {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = book?.title ?: "Reading",
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Text("‹", style = MaterialTheme.typography.titleLarge)
-                    }
-                },
-                actions = {
-                    // Zoom controls in top bar
-                    IconButton(
-                        onClick = { zoom = (zoom - 0.25f).coerceAtLeast(1f) },
-                        enabled = zoom > 1f
-                    ) {
-                        Text(
-                            text = "−",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = if (zoom > 1f) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
-                        )
-                    }
-                    Text(
-                        text = "${(zoom * 100).toInt()}%",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = ReadleTextPrimary,
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    )
-                    IconButton(
-                        onClick = { zoom = (zoom + 0.25f).coerceAtMost(5f) },
-                        enabled = zoom < 5f
-                    ) {
-                        Text(
-                            text = "+",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = if (zoom < 5f) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
-                        )
-                    }
-                    IconButton(onClick = {}) {
-                        Text(
-                            text = if (book?.isFavorite == true) "❤" else "♡",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (book?.isFavorite == true) Color(0xFFFF5252) else ReadleTextPrimary
-                        )
-                    }
-                }
+            // Tap navigation — left/right edges
+            TapNavigationLayer(
+                modifier = Modifier.fillMaxSize(),
+                onLeftTap = { viewModel.previousPage() },
+                onRightTap = { viewModel.nextPage() },
+                onDoubleTap = { showControls = !showControls },
+                enabled = zoom <= 1f
             )
         }
 
@@ -222,7 +227,7 @@ fun ReaderScreen(
             )
         }
 
-        // ===== BOTTOM BAR — compact mode buttons + page nav =====
+        // ===== BOTTOM BAR =====
         AnimatedVisibility(
             visible = showControls,
             enter = fadeIn(animationSpec = tween(200)) + slideInVertically(initialOffsetY = { it / 2 }),
@@ -230,8 +235,6 @@ fun ReaderScreen(
         ) {
             Card(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .zIndex(1f)
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp)
                     .padding(bottom = 8.dp)
@@ -240,7 +243,7 @@ fun ReaderScreen(
                 shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 16.dp)
             ) {
                 Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                    // Page navigation row
+                    // Page navigation
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -276,7 +279,7 @@ fun ReaderScreen(
 
                     Spacer(modifier = Modifier.height(4.dp))
 
-                    // Mode buttons — horizontal scroll
+                    // Mode buttons
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -314,6 +317,34 @@ fun ReaderScreen(
             }
         }
     }
+}
+
+@Composable
+private fun TapNavigationLayer(
+    modifier: Modifier = Modifier,
+    onLeftTap: () -> Unit,
+    onRightTap: () -> Unit,
+    onDoubleTap: () -> Unit,
+    enabled: Boolean,
+) {
+    Box(
+        modifier = modifier
+            .pointerInput(enabled) {
+                if (!enabled) return@pointerInput
+                detectTapGestures(
+                    onTap = { offset ->
+                        if (offset.x < size.width / 3) {
+                            onLeftTap()
+                        } else if (offset.x > size.width * 2 / 3) {
+                            onRightTap()
+                        }
+                    },
+                    onDoubleTap = {
+                        onDoubleTap()
+                    }
+                )
+            }
+    )
 }
 
 @Composable

@@ -2,8 +2,6 @@ package com.readle.app.ui.reader
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,9 +19,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -66,27 +63,29 @@ fun PageViewer(
     onZoomPanChange: (newZoom: Float, newPan: Offset) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var showOverlay by remember { mutableStateOf(true) }
-    // Track initial zoom per gesture — created in @Composable context
-    val initialZoomState = remember(mode) { mutableFloatStateOf(1f) }
-
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.White)
+            .background(ReadleSurface)
     ) {
         // Content layer — handles pinch-to-zoom + pan
-        // KEY: use `mode` only, NOT `zoom` — zoom changes should NOT restart gesture detection
+        // KEY: pointerInput key is `mode` only, NOT `zoom` — zoom changes don't restart gesture detection
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(mode) {
                     if (mode in listOf(ReaderMode.SINGLE, ReaderMode.SPREAD, ReaderMode.ZOOM, ReaderMode.BUBBLE)) {
+                        // Track zoom per gesture — capture current zoom at start
+                        var currentGestureZoom by mutableFloatStateOf(1f)
+
                         detectTransformGestures { _, panChange, zoomChange, _ ->
-                            // Capture zoom at gesture start (access via .floatValue)
-                            initialZoomState.floatValue = zoom
+                            // First call: initialize gesture zoom with current zoom value
+                            if (currentGestureZoom == 1f) {
+                                currentGestureZoom = zoom
+                            }
                             // zoomChange is the accumulated zoom ratio since gesture start
-                            val newZoom = (initialZoomState.floatValue * zoomChange).coerceIn(1f, 5f)
+                            // Multiply by currentGestureZoom for smooth, continuous zooming
+                            val newZoom = (currentGestureZoom * zoomChange).coerceIn(1f, 5f)
                             val newPan = Offset(
                                 panOffset.x + panChange.x,
                                 panOffset.y + panChange.y
@@ -105,56 +104,6 @@ fun PageViewer(
                 ReaderMode.ZOOM -> ZoomPageLayout(currentPageBytes, zoom, panOffset)
             }
         }
-    }
-
-    // Tap navigation layer — only works when not zoomed
-    if (zoom <= 1f) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onTap = { offset ->
-                            if (offset.x < size.width / 2) {
-                                onNavigate(-1)
-                            } else {
-                                onNavigate(1)
-                            }
-                        },
-                        onDoubleTap = {
-                            showOverlay = !showOverlay
-                        }
-                    )
-                }
-                .clickable {
-                    if (!showOverlay) showOverlay = true
-                }
-        )
-    }
-
-    // Overlay for panel/bubble modes
-    if (showOverlay && (mode == ReaderMode.PANEL || mode == ReaderMode.BUBBLE)) {
-        Overlay(
-            panels = panels,
-            bubbles = bubbles,
-            currentPanelIndex = currentPanelIndex,
-            currentBubbleIndex = currentBubbleIndex,
-            mode = mode,
-            onPrevious = {
-                if (mode == ReaderMode.PANEL && currentPanelIndex > 0) {
-                    onPanelIndexChange(currentPanelIndex - 1)
-                } else if (mode == ReaderMode.BUBBLE && currentBubbleIndex > 0) {
-                    onBubbleIndexChange(currentBubbleIndex - 1)
-                }
-            },
-            onNext = {
-                if (mode == ReaderMode.PANEL && currentPanelIndex < panels.size - 1) {
-                    onPanelIndexChange(currentPanelIndex + 1)
-                } else if (mode == ReaderMode.BUBBLE && currentBubbleIndex < bubbles.size - 1) {
-                    onBubbleIndexChange(currentBubbleIndex + 1)
-                }
-            },
-        )
     }
 }
 
@@ -194,17 +143,17 @@ private fun SinglePageLayout(imageBytes: ByteArray?, zoom: Float, panOffset: Off
 
 @Composable
 private fun SpreadPageLayout(imageBytes1: ByteArray?, imageBytes2: ByteArray?, zoom: Float, panOffset: Offset, rtl: Boolean) {
-    Box(modifier = Modifier.fillMaxSize().background(Color.White)) {
+    Box(modifier = Modifier.fillMaxSize().background(ReadleSurface)) {
         Row(
             modifier = Modifier.fillMaxSize(),
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.Top
         ) {
             val (first, second) = if (rtl) imageBytes2 to imageBytes1 else imageBytes1 to imageBytes2
-            Box(modifier = Modifier.weight(1f).background(Color.White)) {
+            Box(modifier = Modifier.weight(1f).background(ReadleSurface)) {
                 ImageWithPanZoom(first, zoom, panOffset, ContentScale.Fit)
             }
-            Box(modifier = Modifier.weight(1f).background(Color.White)) {
+            Box(modifier = Modifier.weight(1f).background(ReadleSurface)) {
                 ImageWithPanZoom(second, zoom, panOffset, ContentScale.Fit)
             }
         }
@@ -214,7 +163,7 @@ private fun SpreadPageLayout(imageBytes1: ByteArray?, imageBytes2: ByteArray?, z
 @Composable
 private fun ScrollPageLayout(imageBytes1: ByteArray?, imageBytes2: ByteArray?, zoom: Float, panOffset: Offset) {
     val scrollState = rememberScrollState()
-    Box(modifier = Modifier.fillMaxSize().background(Color.White)) {
+    Box(modifier = Modifier.fillMaxSize().background(ReadleSurface)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -222,12 +171,12 @@ private fun ScrollPageLayout(imageBytes1: ByteArray?, imageBytes2: ByteArray?, z
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             imageBytes1?.let { bytes ->
-                Box(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).background(Color.White)) {
+                Box(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).background(ReadleSurface)) {
                     ImageWithPanZoom(bytes, zoom, panOffset, ContentScale.FillWidth)
                 }
             }
             imageBytes2?.let { bytes ->
-                Box(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).background(Color.White)) {
+                Box(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).background(ReadleSurface)) {
                     ImageWithPanZoom(bytes, zoom, panOffset, ContentScale.FillWidth)
                 }
             }
