@@ -43,6 +43,7 @@ import com.readle.app.ui.theme.ReadleSurface
 import com.readle.app.ui.theme.ReadleTextPrimary
 import com.readle.app.ui.theme.ReadleTextSecondary
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 
 @Composable
 fun PageViewer(
@@ -83,13 +84,15 @@ fun PageViewer(
                         // Track zoom across gesture — use a stable key so it survives recomposition
                         var gestureZoom by mutableFloatStateOf(1f)
 
-                        detectTransformGestures { _, panChange, zoomChange, _ ->
+                        detectTransformGestures { center, panChange, zoomChange, _ ->
                             // Initialize gesture zoom on first frame
                             if (gestureZoom == 1f) {
                                 gestureZoom = zoom
                             }
                             // zoomChange is the accumulated zoom ratio since gesture start
                             val newZoom = (gestureZoom * zoomChange).coerceIn(1f, 5f)
+                            
+                            // Pan change
                             val newPan = Offset(
                                 panOffset.x + panChange.x,
                                 panOffset.y + panChange.y
@@ -132,6 +135,7 @@ private fun ImageWithPanZoom(
                     .graphicsLayer {
                         scaleX = zoom
                         scaleY = zoom
+                        // Pan offset
                         translationX = panOffset.x
                         translationY = panOffset.y
                     }
