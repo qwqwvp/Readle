@@ -1,5 +1,6 @@
 package com.readle.app.ui.reader
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -39,7 +40,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.zIndex
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -102,66 +102,71 @@ fun ReaderScreen(
             .fillMaxSize()
             .background(ReadleBackground)
     ) {
-        // ===== TOP BAR (fixed height, alpha animation for hide/show) =====
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .background(ReadleBackground)
-                .zIndex(2f)
-                .alpha(if (showControls) 1f else 0.3f)
+        // ===== TOP BAR =====
+        AnimatedVisibility(
+            visible = showControls && !isSinglePage,
+            enter = fadeIn(animationSpec = tween(150)),
+            exit = fadeOut(animationSpec = tween(150))
         ) {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = book?.title ?: "Reading",
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Text("‹", style = MaterialTheme.typography.titleLarge)
-                    }
-                },
-                actions = {
-                    IconButton(
-                        onClick = { zoom = (zoom - 0.25f).coerceAtLeast(1f) },
-                        enabled = zoom > 1f
-                    ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .background(ReadleBackground)
+                    .zIndex(2f)
+            ) {
+                TopAppBar(
+                    title = {
                         Text(
-                            text = "−",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = if (zoom > 1f) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
+                            text = book?.title ?: "Reading",
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.titleSmall
                         )
-                    }
-                    Text(
-                        text = "${(zoom * 100).toInt()}%",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = ReadleTextPrimary,
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    )
-                    IconButton(
-                        onClick = { zoom = (zoom + 0.25f).coerceAtMost(5f) },
-                        enabled = zoom < 5f
-                    ) {
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Text("‹", style = MaterialTheme.typography.titleLarge)
+                        }
+                    },
+                    actions = {
+                        IconButton(
+                            onClick = { zoom = (zoom - 0.25f).coerceAtLeast(1f) },
+                            enabled = zoom > 1f
+                        ) {
+                            Text(
+                                text = "−",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (zoom > 1f) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
+                            )
+                        }
                         Text(
-                            text = "+",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = if (zoom < 5f) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
+                            text = "${(zoom * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = ReadleTextPrimary,
+                            modifier = Modifier.padding(horizontal = 4.dp)
                         )
+                        IconButton(
+                            onClick = { zoom = (zoom + 0.25f).coerceAtMost(5f) },
+                            enabled = zoom < 5f
+                        ) {
+                            Text(
+                                text = "+",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (zoom < 5f) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
+                            )
+                        }
+                        IconButton(onClick = {}) {
+                            Text(
+                                text = if (book?.isFavorite == true) "❤" else "♡",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = if (book?.isFavorite == true) Color(0xFFFF5252) else ReadleTextPrimary
+                            )
+                        }
                     }
-                    IconButton(onClick = {}) {
-                        Text(
-                            text = if (book?.isFavorite == true) "❤" else "♡",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (book?.isFavorite == true) Color(0xFFFF5252) else ReadleTextPrimary
-                        )
-                    }
-                }
-            )
+                )
+            }
         }
 
         // ===== CONTENT AREA — fills remaining space =====
@@ -230,14 +235,17 @@ fun ReaderScreen(
             )
         }
 
-        // ===== PROGRESS BAR (hidden for single-page books) =====
-        if (!isSinglePage) {
+        // ===== PROGRESS BAR =====
+        AnimatedVisibility(
+            visible = showControls && !isSinglePage,
+            enter = fadeIn(animationSpec = tween(150)),
+            exit = fadeOut(animationSpec = tween(150))
+        ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(3.dp)
                     .background(ReadleBackground)
-                    .alpha(if (showControls) 1f else 0.3f)
             ) {
                 LinearProgressIndicator(
                     progress = if (totalPages > 0) ((currentPage + 1) / totalPages.toFloat()).coerceAtMost(1f) else 0f,
@@ -248,15 +256,18 @@ fun ReaderScreen(
             }
         }
 
-        // ===== BOTTOM BAR — fixed height, alpha animation for hide/show =====
-        if (!isSinglePage) {
+        // ===== BOTTOM BAR =====
+        AnimatedVisibility(
+            visible = showControls && !isSinglePage,
+            enter = fadeIn(animationSpec = tween(150)),
+            exit = fadeOut(animationSpec = tween(150))
+        ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(80.dp)
                     .background(ReadleBackground)
                     .zIndex(2f)
-                    .alpha(if (showControls) 1f else 0.3f)
             ) {
                 Card(
                     modifier = Modifier
