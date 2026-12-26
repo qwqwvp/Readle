@@ -235,7 +235,7 @@
 | 10.5 | BubbleDetector — OOM на больших изображениях | `analysis/BubbleDetector.kt` | ⚠️ PARTIAL | IntArray(width * height) для 1920x2800 = 21MB. На 10 страниц = 200MB. Нужно inSampleSize |
 | 10.6 | PageViewer — zoom не применялся к изображениям | `ui/reader/PageViewer.kt` | ✅ DONE | graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = pan.x; translationY = pan.y }. Pinch-to-zoom + pan через detectTransformGestures. zoom+pan управляются из ReaderScreen через callback. Auto-reset при смене страницы |
 | 10.11 | PageViewer — чёрные полосы / обрезка изображения | `ui/reader/PageViewer.kt` | ✅ DONE | PDF — белый фон, остальные — ReadleSurface. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ** |
-| 10.12 | ReaderScreen — меню перекрывало пол-экрана | `ui/reader/ReaderScreen.kt` | ✅ DONE | Column layout: TopAppBar (фикс. 56dp), контент (weight 1f), прогресс (3dp), bottom bar (фикс. 80dp). **Полное скрытие через AnimatedVisibility** (не alpha). Для одностраничных книг — скрываются все элементы навигации. Режимы чтения в bottom bar. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ** |
+| 10.12 | ReaderScreen — меню перекрывало пол-экрана | `ui/reader/ReaderScreen.kt` | ✅ DONE | Column layout: TopAppBar (фикс. 56dp), контент (weight 1f), прогресс (3dp), bottom bar (фикс. 80dp). **Полное скрытие через AnimatedVisibility**. Зум-кнопки перенесены в bottom bar (строка 1: навигация, строка 2: зум + режимы). Для одностраничных книг — скрываются все элементы. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ** |
 | 10.13 | ReaderScreen — жесты зума перехватывались | ✅ DONE | Убран detectTransformGestures из ReaderScreen. Pinch-to-zoom + pan через PageViewer detectTransformGestures с onZoomPanChange callback. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ** |
 | 10.14 | Зум-кнопки не работали | ✅ DONE | Кнопки +/- подключены к zoom state (шаг 0.25, диапазон 1x-5x). Auto-reset zoom+pan при смене страницы. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ** |
 | 10.7 | ImportScreen — Toast до завершения | `ui/import/ImportScreen.kt` | ⚠️ PARTIAL | Toast показывается после копирования файла, но не после сохранения в БД |
@@ -252,6 +252,8 @@
 | 10.22 | Pinch-to-zoom не работает (состояние теряется) | `ui/reader/PageViewer.kt` | ⚠️ PARTIAL | pointerInput(Unit) с currentZoom tracking. detectTransformGestures без onGestureStart — инициализация на первом кадре. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ** (тест pinch-to-zoom) |
 | 10.23 | Навигация не скрывается | `ui/reader/ReaderScreen.kt` | ✅ DONE | **Полное скрытие через AnimatedVisibility** (не alpha). Click на контент скрывает/показывает UI. Для одностраничных книг — навигация скрыта полностью. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ** |
 | 10.24 | Одностраничные книги — лишние кнопки | `ui/reader/ReaderScreen.kt` | ✅ DONE | Если totalPages <= 1 — скрываются прогресс-бар, кнопки навигации, bottom bar. Tap-навигация отключена. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ** |
+| 10.25 | Pinch-to-zoom не работает | `ui/reader/PageViewer.kt` | ⚠️ PARTIAL | `pointerInput(Unit)` с `rememberUpdatedState` для актуального zoom. `gestureZoomMultiplier` инициализируется на первом кадре жеста. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ** (тест pinch-to-zoom) |
+| 10.26 | Нет переименования/удаления в библиотеке | `ui/library/LibraryScreen.kt` | ✅ DONE | Long-press на карточку открывает диалог переименования. Кнопка удаления в диалоге. `ComicRepository.renameBook()` + `InMemoryComicRepository.renameBook()`. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ** |
 
 ---
 
@@ -270,12 +272,12 @@
 | UI Screens | 5/15 | 2 | 2 | 0 | 8 | 0 |
 | AI Translation | 0/5 | 1 | 0 | 0 | 4 | 0 |
 | Dependencies | 6/11 | 1 | 0 | 0 | 4 | 0 |
-| Known Bugs | 22/25 | 2 | 2 | 0 | 0 | 0 |
-| **ИТОГО** | **71** | **21** | **0** | **32** | **2** |
+| Known Bugs | 24/27 | 2 | 2 | 0 | 0 | 0 |
+| **ИТОГО** | **73** | **21** | **0** | **32** | **2** |
 
-**Всего задач: 126**
-**Выполнено: 71 (56%)**
-**Частично: 21 (17%)**
+**Всего задач: 128**
+**Выполнено: 73 (57%)**
+**Частично: 21 (16%)**
 **Ожидает подтверждения: 2 (2%)**
 **Пропущено: 32 (25%)**
 
@@ -316,6 +318,7 @@
 | 2026-12-26 | Reader fix: scroll mode (verticalScroll без жестов зума), spread mode (страницы касаются), PDF bg (белый), fixed-height containers (no layout shift), tap zones (35%/65%). BUILD SUCCESSFUL | Assistant |
 | 2026-12-26 | Reader fix: hideable UI (alpha 1f→0.3f), single-page books (hide all nav), pinch-zoom gesture tracking. BUILD SUCCESSFUL | Assistant |
 | 2026-12-26 | Reader fix: **полное скрытие UI** (AnimatedVisibility), режимы чтения возвращены в bottom bar, pinch-zoom через pointerInput(Unit). BUILD SUCCESSFUL | Assistant |
+| 2026-12-26 | Reader: зум-кнопки перенесены в bottom bar (строка 2), pinch-zoom с gestureZoomMultiplier. Library: long-press на карточку → диалог переименования + удаление. BUILD SUCCESSFUL | Assistant |
 
 ---
 
