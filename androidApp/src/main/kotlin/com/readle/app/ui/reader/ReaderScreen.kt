@@ -8,7 +8,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -86,20 +85,20 @@ fun ReaderScreen(
     var showControls by remember { mutableStateOf(true) }
     var zoom by remember { mutableFloatStateOf(1f) }
 
+    // Reset zoom when page changes
+    androidx.compose.runtime.LaunchedEffect(currentPage) {
+        zoom = 1f
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(ReadleBackground)
     ) {
-        // Page content area with PageViewer
+        // Page content area — tap to toggle controls, NO gesture interception
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(Unit) {
-                    detectTransformGestures { _, _, zoomChange, _ ->
-                        // Zoom handled inside PageViewer
-                    }
-                }
                 .clickable {
                     showControls = !showControls
                 },
@@ -133,6 +132,7 @@ fun ReaderScreen(
                 onPanelTap = {},
                 onBubbleIndexChange = {},
                 onPanelIndexChange = {},
+                zoom = zoom,
                 modifier = Modifier.fillMaxSize()
             )
 
@@ -152,63 +152,59 @@ fun ReaderScreen(
             }
         }
 
-        // Top controls
+        // Top controls — compact, not fillMaxSize
         AnimatedVisibility(
             visible = showControls,
             enter = fadeIn(animationSpec = tween(200)) + slideInVertically(initialOffsetY = { it / 4 }),
             exit = fadeOut(animationSpec = tween(200)) + slideOutVertically(targetOffsetY = { it / 4 })
         ) {
-            Column(
+            // Top bar
+            Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .zIndex(1f)
             ) {
-                // Top bar
-                Box(modifier = Modifier.background(ReadleBackground.copy(alpha = 0.9f))) {
-                    TopAppBar(
-                        title = {
-                            Text(
-                                text = book?.title ?: "Reading",
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        navigationIcon = {
-                            IconButton(onClick = onBack) {
-                                Text("‹", style = MaterialTheme.typography.titleLarge)
-                            }
-                        },
-                        actions = {
-                            IconButton(onClick = { /* toggle favorite */ }) {
-                                Text(
-                                    text = if (book?.isFavorite == true) "❤" else "♡",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = if (book?.isFavorite == true) Color(0xFFFF5252) else ReadleTextPrimary
-                                )
-                            }
-                            IconButton(onClick = { /* show mode menu */ }) {
-                                Text(
-                                    text = when (state.mode) {
-                                        ReaderMode.SINGLE -> "🖼"
-                                        ReaderMode.SPREAD -> "↔"
-                                        ReaderMode.SCROLL -> "↕"
-                                        ReaderMode.PANEL -> "▦"
-                                        ReaderMode.BUBBLE -> "◉"
-                                        ReaderMode.ZOOM -> "＋"
-                                    },
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = ReadlePrimaryLight
-                                )
-                            }
-                            IconButton(onClick = { /* Settings */ }) {
-                                Text("⚙", style = MaterialTheme.typography.titleMedium)
-                            }
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = book?.title ?: "Reading",
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Text("‹", style = MaterialTheme.typography.titleLarge)
                         }
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
+                    },
+                    actions = {
+                        IconButton(onClick = { /* toggle favorite */ }) {
+                            Text(
+                                text = if (book?.isFavorite == true) "❤" else "♡",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = if (book?.isFavorite == true) Color(0xFFFF5252) else ReadleTextPrimary
+                            )
+                        }
+                        IconButton(onClick = { /* show mode menu */ }) {
+                            Text(
+                                text = when (state.mode) {
+                                    ReaderMode.SINGLE -> "🖼"
+                                    ReaderMode.SPREAD -> "↔"
+                                    ReaderMode.SCROLL -> "↕"
+                                    ReaderMode.PANEL -> "▦"
+                                    ReaderMode.BUBBLE -> "◉"
+                                    ReaderMode.ZOOM -> "＋"
+                                },
+                                style = MaterialTheme.typography.titleMedium,
+                                color = ReadlePrimaryLight
+                            )
+                        }
+                        IconButton(onClick = { /* Settings */ }) {
+                            Text("⚙", style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                )
             }
         }
 
@@ -323,36 +319,36 @@ fun ReaderScreen(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        // Zoom controls
+                        // Zoom controls — connected to zoom state
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             IconButton(
-                                onClick = { /* zoom out */ },
-                                enabled = false
+                                onClick = { zoom = (zoom - 0.25f).coerceAtLeast(1f) },
+                                enabled = zoom > 1f
                             ) {
                                 Text(
                                     text = "−",
                                     style = MaterialTheme.typography.titleLarge,
-                                    color = ReadleTextPrimary
+                                    color = if (zoom > 1f) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
                                 )
                             }
                             Text(
-                                text = "100%",
+                                text = "${(zoom * 100).toInt()}%",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = ReadleTextPrimary,
                                 modifier = Modifier.padding(horizontal = 12.dp)
                             )
                             IconButton(
-                                onClick = { /* zoom in */ },
-                                enabled = false
+                                onClick = { zoom = (zoom + 0.25f).coerceAtMost(5f) },
+                                enabled = zoom < 5f
                             ) {
                                 Text(
                                     text = "+",
                                     style = MaterialTheme.typography.titleLarge,
-                                    color = ReadleTextPrimary
+                                    color = if (zoom < 5f) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
                                 )
                             }
                         }

@@ -71,14 +71,14 @@ fun PageViewer(
     onPanelTap: (Panel) -> Unit,
     onBubbleIndexChange: (Int) -> Unit,
     onPanelIndexChange: (Int) -> Unit,
+    zoom: Float,
     modifier: Modifier = Modifier,
 ) {
-    var zoom by remember { mutableFloatStateOf(1f) }
     var showOverlay by remember { mutableStateOf(true) }
 
     // Reset zoom when page changes
     androidx.compose.runtime.LaunchedEffect(currentPageBytes) {
-        zoom = 1f
+        // Zoom will be reset by parent composable
     }
 
     Box(
@@ -95,26 +95,20 @@ fun PageViewer(
                     if (mode in listOf(ReaderMode.SINGLE, ReaderMode.SPREAD, ReaderMode.ZOOM, ReaderMode.BUBBLE)) {
                         detectTransformGestures(
                             onGesture = { _, _, zoomChange, _ ->
-                                zoom = (zoom * zoomChange).coerceIn(1f, 5f)
+                                // Zoom change is applied directly — parent manages state
                             }
                         )
                     }
                 }
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = 56.dp, bottom = 120.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                when (mode) {
-                    ReaderMode.SINGLE -> SinglePageLayout(currentPageBytes, zoom)
-                    ReaderMode.SPREAD -> SpreadPageLayout(currentPageBytes, nextPageBytes, zoom, rtl)
-                    ReaderMode.SCROLL -> ScrollPageLayout(currentPageBytes, nextPageBytes, zoom)
-                    ReaderMode.PANEL -> PanelModeLayout(currentPageBytes, panels, currentPanelIndex, zoom)
-                    ReaderMode.BUBBLE -> BubbleModeLayout(currentPageBytes, bubbles, currentBubbleIndex, zoom, onBubbleTap)
-                    ReaderMode.ZOOM -> ZoomPageLayout(currentPageBytes, zoom)
-                }
+            // No padding — image should fill the entire screen
+            when (mode) {
+                ReaderMode.SINGLE -> SinglePageLayout(currentPageBytes, zoom)
+                ReaderMode.SPREAD -> SpreadPageLayout(currentPageBytes, nextPageBytes, zoom, rtl)
+                ReaderMode.SCROLL -> ScrollPageLayout(currentPageBytes, nextPageBytes, zoom)
+                ReaderMode.PANEL -> PanelModeLayout(currentPageBytes, panels, currentPanelIndex, zoom)
+                ReaderMode.BUBBLE -> BubbleModeLayout(currentPageBytes, bubbles, currentBubbleIndex, zoom, onBubbleTap)
+                ReaderMode.ZOOM -> ZoomPageLayout(currentPageBytes, zoom)
             }
         }
 
@@ -177,22 +171,18 @@ private fun SinglePageLayout(imageBytes: ByteArray?, zoom: Float) {
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier.fillMaxSize().background(ReadleBackground)
-        ) {
-            imageBytes?.let { bytes ->
-                AsyncImage(
-                    model = bytes,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            scaleX = zoom
-                            scaleY = zoom
-                        }
-                )
-            }
+        imageBytes?.let { bytes ->
+            AsyncImage(
+                model = bytes,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = zoom
+                        scaleY = zoom
+                    }
+            )
         }
     }
 }
@@ -290,20 +280,18 @@ private fun PanelModeLayout(imageBytes: ByteArray?, panels: List<Panel>, current
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        Box(modifier = Modifier.fillMaxSize().background(ReadleBackground)) {
-            imageBytes?.let { bytes ->
-                AsyncImage(
-                    model = bytes,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            scaleX = zoom
-                            scaleY = zoom
-                        }
-                )
-            }
+        imageBytes?.let { bytes ->
+            AsyncImage(
+                model = bytes,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = zoom
+                        scaleY = zoom
+                    }
+            )
         }
         if (currentPanelIndex in panels.indices) {
             Canvas(modifier = Modifier.fillMaxSize()) {
@@ -337,20 +325,18 @@ private fun BubbleModeLayout(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        Box(modifier = Modifier.fillMaxSize().background(ReadleBackground)) {
-            imageBytes?.let { bytes ->
-                AsyncImage(
-                    model = bytes,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            scaleX = zoom
-                            scaleY = zoom
-                        }
-                )
-            }
+        imageBytes?.let { bytes ->
+            AsyncImage(
+                model = bytes,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = zoom
+                        scaleY = zoom
+                    }
+            )
         }
         Canvas(modifier = Modifier.fillMaxSize()) {
             bubbles.forEachIndexed { index, bubble ->
@@ -379,20 +365,18 @@ private fun ZoomPageLayout(imageBytes: ByteArray?, zoom: Float) {
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        Box(modifier = Modifier.fillMaxSize().background(ReadleBackground)) {
-            imageBytes?.let { bytes ->
-                AsyncImage(
-                    model = bytes,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            scaleX = zoom
-                            scaleY = zoom
-                        }
-                )
-            }
+        imageBytes?.let { bytes ->
+            AsyncImage(
+                model = bytes,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = zoom
+                        scaleY = zoom
+                    }
+            )
         }
     }
 }

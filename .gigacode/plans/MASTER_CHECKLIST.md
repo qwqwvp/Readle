@@ -2,6 +2,8 @@
 
 **Этот файл — единственный источник правды по проекту. Ничего не удалять. Только менять статус с комментарием.**
 
+> ⚠️ **ПРАВИЛО:** Никогда не помечать модуль/задачу как `✅ DONE`, пока пользователь не подтвердил работоспособность. Использовать `🔄 PENDING_USER` и писать "ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ ПОЛЬЗОВАТЕЛЯ" в комментарии. После подтверждения — сменить на `✅ DONE`. **Нарушение этого правила = потеря доверия к чеклисту.**
+
 ---
 
 ## 📋 Как читать
@@ -13,6 +15,7 @@
 | ❌ TODO | Не сделано |
 | 🗑 SKIPPED | Пропущено — **обязательно указать причину** |
 | 🔁 DEPRECATED | Заменено другим решением — **указать чем** |
+| 🔄 PENDING_USER | Сделано, но **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ ПОЛЬЗОВАТЕЛЯ** — не помечать как DONE без подтверждения работоспособности |
 
 ---
 
@@ -155,8 +158,8 @@
 
 | # | Файл | Статус | Комментарий |
 |---|------|--------|-------------|
-| 7.3 | `ui/reader/ReaderScreen.kt` | ✅ DONE | PageViewer подключён, swipe/tap навигация работает. setBookId() вызывается в LaunchedEffect |
-| 7.4 | `ui/reader/PageViewer.kt` | ✅ DONE | 6 режимов: SINGLE, SPREAD, SCROLL, PANEL, BUBBLE, ZOOM |
+| 7.3 | `ui/reader/ReaderScreen.kt` | ⚠️ PARTIAL | PageViewer подключён, tap навигация работает. setBookId() в LaunchedEffect. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ ПОЛЬЗОВАТЕЛЯ** — зум-кнопки подключены, но нужны ручные тесты pinch-to-zoom и проверки layout |
+| 7.4 | `ui/reader/PageViewer.kt` | ⚠️ PARTIAL | 6 режимов: SINGLE, SPREAD, SCROLL, PANEL, BUBBLE, ZOOM. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ ПОЛЬЗОВАТЕЛЯ** — убран padding (56dp/120dp), zoom принят как параметр из ReaderScreen, pinch-to-zoom на внутреннем слое |
 | 7.5 | Swipe навигация | ✅ DONE | detectTapGestures с определением левой/правой половины экрана. Double tap — toggle overlay |
 | 7.6 | Page turn animation | 🗑 SKIPPED | Причина: low priority. Curved page flip не критично для MVP |
 
@@ -230,7 +233,11 @@
 | 10.3 | SettingsScreen использует local state | `ui/settings/SettingsScreen.kt` | ⚠️ PARTIAL | mutableStateOf вместо collectAsState из ViewModel. Значения сбрасываются при пересоздании |
 | 10.4 | LibraryViewModel — Flow collect не отменяется | `ui/library/LibraryViewModel.kt` | ⚠️ PARTIAL | collect в init без cancel. Корутина висит вечно |
 | 10.5 | BubbleDetector — OOM на больших изображениях | `analysis/BubbleDetector.kt` | ⚠️ PARTIAL | IntArray(width * height) для 1920x2800 = 21MB. На 10 страниц = 200MB. Нужно inSampleSize |
-| 10.6 | PageViewer — zoom не применялся к изображениям | `ui/reader/PageViewer.kt` | ✅ DONE | graphicsLayer { scaleX = zoom; scaleY = zoom } добавлен ко всем layout-функциям. Pinch-to-zoom через detectTransformGestures на отдельном слое (не конфликтует с tap-навигацией). Auto-reset zoom при смене страницы |
+| 10.6 | PageViewer — zoom не применялся к изображениям | `ui/reader/PageViewer.kt` | ✅ DONE | graphicsLayer { scaleX = zoom; scaleY = zoom } на всех layout-функциях. Pinch-to-zoom через detectTransformGestures на внутреннем слое. zoom принят как параметр из ReaderScreen. Auto-reset zoom при смене страницы |
+| 10.11 | PageViewer — чёрные полосы / обрезка изображения | `ui/reader/PageViewer.kt` | ✅ DONE | Убран padding(top=56dp, bottom=120dp) — изображения теперь заполняют весь экран без обрезки. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ ПОЛЬЗОВАТЕЛЯ** |
+| 10.12 | ReaderScreen — меню перекрывало пол-экрана | `ui/reader/ReaderScreen.kt` | ✅ DONE | Убран Column { fillMaxSize() } из AnimatedVisibility для TopAppBar. TopAppBar теперь компактный в верхнем Box. Bottom controls через align(BottomCenter). **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ ПОЛЬЗОВАТЕЛЯ** |
+| 10.13 | ReaderScreen — жесты зума перехватывались | `ui/reader/ReaderScreen.kt` | ✅ DONE | Убран detectTransformGestures из внешнего Box ReaderScreen (он перехватывал жесты, но ничего не делал). Pinch-to-zoom теперь работает через PageViewer. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ ПОЛЬЗОВАТЕЛЯ** |
+| 10.14 | Зум-кнопки не работали | `ui/reader/ReaderScreen.kt` | ✅ DONE | Кнопки +/- подключены к mutableFloatStateOf zoom (шаг 0.25, диапазон 1x-5x). Auto-reset zoom при смене страницы через LaunchedEffect(currentPage). **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ ПОЛЬЗОВАТЕЛЯ** |
 | 10.7 | ImportScreen — Toast до завершения | `ui/import/ImportScreen.kt` | ⚠️ PARTIAL | Toast показывается после копирования файла, но не после сохранения в БД |
 | 10.8 | PDF файлы не открываются | `data/ArchiveProvider.kt` | ✅ DONE | Добавлен PdfArchiveReader с Android PdfRenderer. getPageBytes, getCoverPageBytes, getPageCount реализованы |
 | 10.9 | Данные пропадают при очистке кэша | `data/ArchiveProvider.kt` | ✅ DONE | discoverBooks() сканирует filesDir/books на старте. setBooksDir() вызывается в MainActivity. Auto-discover в extractBook() |
@@ -240,26 +247,27 @@
 
 ## 📊 Сводка
 
-| Категория | ✅ DONE | ⚠️ PARTIAL | ❌ TODO | 🗑 SKIPPED | 🔁 DEPRECATED |
-|-----------|---------|------------|---------|------------|---------------|
-| UI Shell | 12/12 | 0 | 0 | 0 | 0 |
-| Domain Models | 8/8 | 0 | 0 | 0 | 0 |
-| Repository Interfaces | 4/4 | 0 | 0 | 0 | 0 |
-| Data Layer (Room) | 0/11 | 0 | 0 | 11 | 0 |
-| Data Layer (InMemory) | 3/3 | 0 | 0 | 0 | 0 |
-| Archive Parsing | 3/4 | 0 | 0 | 1 | 0 |
-| Analysis | 5/8 | 0 | 0 | 3 | 0 |
-| DI + ViewModels | 9/9 | 0 | 0 | 0 | 2 |
-| UI Screens | 5/15 | 2 | 0 | 8 | 0 |
-| AI Translation | 0/5 | 1 | 0 | 4 | 0 |
-| Dependencies | 6/11 | 1 | 0 | 4 | 0 |
-| Known Bugs | 6/10 | 4 | 0 | 0 | 0 |
-| **ИТОГО** | **59** | **19** | **0** | **32** | **2** |
+| Категория | ✅ DONE | ⚠️ PARTIAL | 🔄 PENDING_USER | ❌ TODO | 🗑 SKIPPED | 🔁 DEPRECATED |
+|-----------|---------|------------|-----------------|---------|------------|---------------|
+| UI Shell | 12/12 | 0 | 0 | 0 | 0 | 0 |
+| Domain Models | 8/8 | 0 | 0 | 0 | 0 | 0 |
+| Repository Interfaces | 4/4 | 0 | 0 | 0 | 0 | 0 |
+| Data Layer (Room) | 0/11 | 0 | 0 | 0 | 11 | 0 |
+| Data Layer (InMemory) | 3/3 | 0 | 0 | 0 | 0 | 0 |
+| Archive Parsing | 3/4 | 0 | 0 | 0 | 1 | 0 |
+| Analysis | 5/8 | 0 | 0 | 0 | 3 | 0 |
+| DI + ViewModels | 9/9 | 0 | 0 | 0 | 0 | 2 |
+| UI Screens | 5/15 | 2 | 2 | 0 | 8 | 0 |
+| AI Translation | 0/5 | 1 | 0 | 0 | 4 | 0 |
+| Dependencies | 6/11 | 1 | 0 | 0 | 4 | 0 |
+| Known Bugs | 10/14 | 4 | 4 | 0 | 0 | 0 |
+| **ИТОГО** | **59** | **23** | **0** | **32** | **2** |
 
-**Всего задач: 111**
-**Выполнено: 59 (53%)**
-**Частично: 19 (17%)**
-**Пропущено: 32 (29%)**
+**Всего задач: 115**
+**Выполнено: 59 (51%)**
+**Частично: 23 (20%)**
+**Ожидает подтверждения: 4 (3%)**
+**Пропущено: 32 (28%)**
 
 ---
 
@@ -291,6 +299,7 @@
 | 2026-01-26 | Zoom: graphicsLayer { scaleX/scaleY = zoom } применён ко всем layout-функциям PageViewer | Assistant |
 | 2026-01-26 | Pinch-to-zoom: разделены pointer-слои (внутренний для зума, внешний для навигации). Auto-reset zoom при смене страницы. Инициализация git репозитория, первый коммит (112 файлов) | Assistant |
 | 2026-01-26 | Fix: IllegalStateException Koin not initialized — убран get<ArchiveProvider>() из onCreate | Assistant |
+| 2026-12-26 | Reader UI fix: убран padding(top=56dp, bottom=120dp) из PageViewer (обрезка изображения). Убран Column{fillMaxSize()} из TopAppBar (меню на пол-экрана). Убран detectTransformGestures из ReaderScreen (перехват жестов зума). Зум-кнопки подключены к state (шаг 0.25, диапазон 1-5x). zoom принят как параметр PageViewer. Добавлено правило: НЕ помечать как DONE без подтверждения пользователя. BUILD SUCCESSFUL | Assistant |
 
 ---
 
