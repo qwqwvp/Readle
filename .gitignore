@@ -1,0 +1,56 @@
+*.iml
+.kotlin
+.gradle
+**/build/
+xcuserdata
+!src/**/build/
+local.properties
+.idea
+.DS_Store
+captures
+.externalNativeBuild
+.cxx
+*.xcodeproj/*
+!*.xcodeproj/project.pbxproj
+!*.xcodeproj/xcshareddata/
+!*.xcodeproj/project.xcworkspace/
+!*.xcworkspace/contents.xcworkspacedata
+**/xcshareddata/WorkspaceSettings.xcsettings
+node_modules/
+
+# Android Studio
+apks/
+bundle/
+outputs/
+test-results/
+**/*.apk
+**/*.aab
+**/*.aab.cfg
+
+# Gradle
+.gradle/
+build/
+!src/main/build/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Temporary files
+*.tmp
+*.log
+*.bak
+
+# Archive files — TRACK ALL VERSIONS (cbz, cbr, pdf, rar, zip)
+# Do NOT ignore these — they are the core content
+# *.cbz
+# *.cbr
+# *.pdf
+# *.rar
+# *.zip
