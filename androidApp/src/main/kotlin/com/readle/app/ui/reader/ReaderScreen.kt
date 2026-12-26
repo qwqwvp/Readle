@@ -4,8 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -50,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.width
+import com.readle.app.domain.model.ArchiveFormat
 import com.readle.app.domain.model.Bubble
 import com.readle.app.domain.model.Panel
 import com.readle.app.domain.model.ReaderMode
@@ -78,10 +77,15 @@ fun ReaderScreen(
     val book = viewModel.getBook()
     val totalPages = viewModel.getTotalPages()
     val currentPage = viewModel.getCurrentPage()
+    val format = book?.format ?: ArchiveFormat.UNKNOWN
 
     var showControls by remember { mutableStateOf(true) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var panOffset by remember { mutableStateOf(Offset.Zero) }
+
+    // Tap zone configuration (percentage of screen width)
+    val tapLeftZone = remember { mutableFloatStateOf(0.35f) } // 35% left
+    val tapRightZone = remember { mutableFloatStateOf(0.65f) } // 65% right
 
     androidx.compose.runtime.LaunchedEffect(currentPage) {
         zoom = 1f
@@ -94,11 +98,13 @@ fun ReaderScreen(
             .fillMaxSize()
             .background(ReadleBackground)
     ) {
-        // ===== TOP BAR =====
-        AnimatedVisibility(
-            visible = showControls,
-            enter = fadeIn(animationSpec = tween(200)) + slideInVertically(initialOffsetY = { it / 4 }),
-            exit = fadeOut(animationSpec = tween(200)) + slideOutVertically(targetOffsetY = { it / 4 })
+        // ===== TOP BAR (fixed height) =====
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .background(ReadleBackground)
+                .zIndex(2f)
         ) {
             TopAppBar(
                 title = {
@@ -191,6 +197,7 @@ fun ReaderScreen(
                     zoom = newZoom
                     panOffset = newPan
                 },
+                format = format,
                 modifier = Modifier.fillMaxSize()
             )
 
@@ -203,21 +210,24 @@ fun ReaderScreen(
                 }
             }
 
-            // Tap navigation — left/right edges
+            // Tap navigation — configurable zones
             TapNavigationLayer(
                 modifier = Modifier.fillMaxSize(),
                 onLeftTap = { viewModel.previousPage() },
                 onRightTap = { viewModel.nextPage() },
                 onDoubleTap = { showControls = !showControls },
+                leftZone = tapLeftZone.floatValue,
+                rightZone = tapRightZone.floatValue,
                 enabled = zoom <= 1f
             )
         }
 
         // ===== PROGRESS BAR =====
-        AnimatedVisibility(
-            visible = showControls,
-            enter = fadeIn(animationSpec = tween(200)),
-            exit = fadeOut(animationSpec = tween(200))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(3.dp)
+                .background(ReadleBackground)
         ) {
             LinearProgressIndicator(
                 progress = if (totalPages > 0) ((currentPage + 1) / totalPages.toFloat()).coerceAtMost(1f) else 0f,
@@ -227,11 +237,13 @@ fun ReaderScreen(
             )
         }
 
-        // ===== BOTTOM BAR =====
-        AnimatedVisibility(
-            visible = showControls,
-            enter = fadeIn(animationSpec = tween(200)) + slideInVertically(initialOffsetY = { it / 2 }),
-            exit = fadeOut(animationSpec = tween(200)) + slideOutVertically(targetOffsetY = { it / 2 })
+        // ===== BOTTOM BAR — fixed height, no layout shift =====
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(80.dp)
+                .background(ReadleBackground)
+                .zIndex(2f)
         ) {
             Card(
                 modifier = Modifier
@@ -325,17 +337,20 @@ private fun TapNavigationLayer(
     onLeftTap: () -> Unit,
     onRightTap: () -> Unit,
     onDoubleTap: () -> Unit,
+    leftZone: Float,
+    rightZone: Float,
     enabled: Boolean,
 ) {
     Box(
         modifier = modifier
-            .pointerInput(enabled) {
+            .pointerInput(enabled, leftZone, rightZone) {
                 if (!enabled) return@pointerInput
                 detectTapGestures(
                     onTap = { offset ->
-                        if (offset.x < size.width / 3) {
+                        val zone = offset.x / size.width
+                        if (zone < leftZone) {
                             onLeftTap()
-                        } else if (offset.x > size.width * 2 / 3) {
+                        } else if (zone > rightZone) {
                             onRightTap()
                         }
                     },

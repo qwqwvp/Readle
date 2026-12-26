@@ -33,6 +33,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.readle.app.domain.model.ArchiveFormat
 import com.readle.app.domain.model.Bubble
 import com.readle.app.domain.model.Panel
 import com.readle.app.domain.model.ReaderMode
@@ -61,31 +62,34 @@ fun PageViewer(
     zoom: Float,
     panOffset: Offset,
     onZoomPanChange: (newZoom: Float, newPan: Offset) -> Unit,
+    format: ArchiveFormat,
     modifier: Modifier = Modifier,
 ) {
+    // PDF pages get white background, others get theme surface
+    val bgColor = if (format == ArchiveFormat.PDF) Color.White else ReadleSurface
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(ReadleSurface)
+            .background(bgColor)
     ) {
         // Content layer — handles pinch-to-zoom + pan
-        // KEY: pointerInput key is `mode` only, NOT `zoom` — zoom changes don't restart gesture detection
+        // ONLY apply gesture detection for modes that need it (not SCROLL)
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(mode) {
                     if (mode in listOf(ReaderMode.SINGLE, ReaderMode.SPREAD, ReaderMode.ZOOM, ReaderMode.BUBBLE)) {
-                        // Track zoom per gesture — capture current zoom at start
-                        var currentGestureZoom by mutableFloatStateOf(1f)
+                        // Track zoom across gesture — use a stable key so it survives recomposition
+                        var gestureZoom by mutableFloatStateOf(1f)
 
                         detectTransformGestures { _, panChange, zoomChange, _ ->
-                            // First call: initialize gesture zoom with current zoom value
-                            if (currentGestureZoom == 1f) {
-                                currentGestureZoom = zoom
+                            // Initialize gesture zoom on first frame
+                            if (gestureZoom == 1f) {
+                                gestureZoom = zoom
                             }
                             // zoomChange is the accumulated zoom ratio since gesture start
-                            // Multiply by currentGestureZoom for smooth, continuous zooming
-                            val newZoom = (currentGestureZoom * zoomChange).coerceIn(1f, 5f)
+                            val newZoom = (gestureZoom * zoomChange).coerceIn(1f, 5f)
                             val newPan = Offset(
                                 panOffset.x + panChange.x,
                                 panOffset.y + panChange.y
@@ -96,12 +100,12 @@ fun PageViewer(
                 }
         ) {
             when (mode) {
-                ReaderMode.SINGLE -> SinglePageLayout(currentPageBytes, zoom, panOffset)
-                ReaderMode.SPREAD -> SpreadPageLayout(currentPageBytes, nextPageBytes, zoom, panOffset, rtl)
-                ReaderMode.SCROLL -> ScrollPageLayout(currentPageBytes, nextPageBytes, zoom, panOffset)
-                ReaderMode.PANEL -> PanelModeLayout(currentPageBytes, panels, currentPanelIndex, zoom, panOffset)
-                ReaderMode.BUBBLE -> BubbleModeLayout(currentPageBytes, bubbles, currentBubbleIndex, zoom, panOffset, onBubbleTap)
-                ReaderMode.ZOOM -> ZoomPageLayout(currentPageBytes, zoom, panOffset)
+                ReaderMode.SINGLE -> SinglePageLayout(currentPageBytes, zoom, panOffset, bgColor)
+                ReaderMode.SPREAD -> SpreadPageLayout(currentPageBytes, nextPageBytes, zoom, panOffset, rtl, bgColor)
+                ReaderMode.SCROLL -> ScrollPageLayout(currentPageBytes, nextPageBytes, zoom, panOffset, bgColor)
+                ReaderMode.PANEL -> PanelModeLayout(currentPageBytes, panels, currentPanelIndex, zoom, panOffset, bgColor)
+                ReaderMode.BUBBLE -> BubbleModeLayout(currentPageBytes, bubbles, currentBubbleIndex, zoom, panOffset, bgColor, onBubbleTap)
+                ReaderMode.ZOOM -> ZoomPageLayout(currentPageBytes, zoom, panOffset, bgColor)
             }
         }
     }
@@ -137,23 +141,23 @@ private fun ImageWithPanZoom(
 }
 
 @Composable
-private fun SinglePageLayout(imageBytes: ByteArray?, zoom: Float, panOffset: Offset) {
+private fun SinglePageLayout(imageBytes: ByteArray?, zoom: Float, panOffset: Offset, bgColor: Color) {
     ImageWithPanZoom(imageBytes, zoom, panOffset, ContentScale.Fit)
 }
 
 @Composable
-private fun SpreadPageLayout(imageBytes1: ByteArray?, imageBytes2: ByteArray?, zoom: Float, panOffset: Offset, rtl: Boolean) {
-    Box(modifier = Modifier.fillMaxSize().background(ReadleSurface)) {
+private fun SpreadPageLayout(imageBytes1: ByteArray?, imageBytes2: ByteArray?, zoom: Float, panOffset: Offset, rtl: Boolean, bgColor: Color) {
+    Box(modifier = Modifier.fillMaxSize().background(bgColor)) {
         Row(
             modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(0.dp), // Pages touch
             verticalAlignment = Alignment.Top
         ) {
             val (first, second) = if (rtl) imageBytes2 to imageBytes1 else imageBytes1 to imageBytes2
-            Box(modifier = Modifier.weight(1f).background(ReadleSurface)) {
+            Box(modifier = Modifier.weight(1f).background(bgColor)) {
                 ImageWithPanZoom(first, zoom, panOffset, ContentScale.Fit)
             }
-            Box(modifier = Modifier.weight(1f).background(ReadleSurface)) {
+            Box(modifier = Modifier.weight(1f).background(bgColor)) {
                 ImageWithPanZoom(second, zoom, panOffset, ContentScale.Fit)
             }
         }
@@ -161,9 +165,9 @@ private fun SpreadPageLayout(imageBytes1: ByteArray?, imageBytes2: ByteArray?, z
 }
 
 @Composable
-private fun ScrollPageLayout(imageBytes1: ByteArray?, imageBytes2: ByteArray?, zoom: Float, panOffset: Offset) {
+private fun ScrollPageLayout(imageBytes1: ByteArray?, imageBytes2: ByteArray?, zoom: Float, panOffset: Offset, bgColor: Color) {
     val scrollState = rememberScrollState()
-    Box(modifier = Modifier.fillMaxSize().background(ReadleSurface)) {
+    Box(modifier = Modifier.fillMaxSize().background(bgColor)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -171,12 +175,12 @@ private fun ScrollPageLayout(imageBytes1: ByteArray?, imageBytes2: ByteArray?, z
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             imageBytes1?.let { bytes ->
-                Box(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).background(ReadleSurface)) {
+                Box(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).background(bgColor)) {
                     ImageWithPanZoom(bytes, zoom, panOffset, ContentScale.FillWidth)
                 }
             }
             imageBytes2?.let { bytes ->
-                Box(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).background(ReadleSurface)) {
+                Box(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).background(bgColor)) {
                     ImageWithPanZoom(bytes, zoom, panOffset, ContentScale.FillWidth)
                 }
             }
@@ -185,7 +189,7 @@ private fun ScrollPageLayout(imageBytes1: ByteArray?, imageBytes2: ByteArray?, z
 }
 
 @Composable
-private fun PanelModeLayout(imageBytes: ByteArray?, panels: List<Panel>, currentPanelIndex: Int, zoom: Float, panOffset: Offset) {
+private fun PanelModeLayout(imageBytes: ByteArray?, panels: List<Panel>, currentPanelIndex: Int, zoom: Float, panOffset: Offset, bgColor: Color) {
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
@@ -218,6 +222,7 @@ private fun BubbleModeLayout(
     currentBubbleIndex: Int,
     zoom: Float,
     panOffset: Offset,
+    bgColor: Color,
     onBubbleTap: (Bubble) -> Unit,
 ) {
     Box(
@@ -247,7 +252,7 @@ private fun BubbleModeLayout(
 }
 
 @Composable
-private fun ZoomPageLayout(imageBytes: ByteArray?, zoom: Float, panOffset: Offset) {
+private fun ZoomPageLayout(imageBytes: ByteArray?, zoom: Float, panOffset: Offset, bgColor: Color) {
     ImageWithPanZoom(imageBytes, zoom, panOffset, ContentScale.Fit)
 }
 
