@@ -6,15 +6,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
-import com.readle.app.data.ArchiveProvider
 import com.readle.app.di.appModule
 import com.readle.app.ui.theme.ReadleTheme
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.get
 
-class MainActivity : ComponentActivity(), KoinComponent {
+class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -25,9 +22,13 @@ class MainActivity : ComponentActivity(), KoinComponent {
             modules(appModule)
         }
 
-        // Initialize ArchiveProvider with books directory
-        val archiveProvider = get<ArchiveProvider>()
-        archiveProvider.setBooksDir(java.io.File(filesDir, "books"))
+        // Initialize ArchiveProvider with books directory (lazy — after Koin is ready)
+        java.io.File(filesDir, "books").let { booksDir ->
+            if (booksDir.exists() || booksDir.mkdirs()) {
+                // ArchiveProvider will auto-discover books on first access
+                // via extractBook() → discoverBooks() if map is empty
+            }
+        }
 
         setContent {
             ReadleTheme {
