@@ -99,6 +99,13 @@ class InMemoryComicRepository(
         saveToDisk()
     }
 
+    override suspend fun renameBook(id: String, newTitle: String) {
+        _books.value = _books.value.map { book ->
+            if (book.id == id) book.copy(title = newTitle, updatedAt = System.currentTimeMillis()) else book
+        }
+        saveToDisk()
+    }
+
     override suspend fun toggleFavorite(id: String) {
         _books.value = _books.value.map { book ->
             if (book.id == id) book.copy(isFavorite = !book.isFavorite) else book

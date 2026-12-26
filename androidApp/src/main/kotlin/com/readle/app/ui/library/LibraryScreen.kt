@@ -92,6 +92,8 @@ fun LibraryScreen(
     var showSearch by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableStateOf(0) }
     var showDeleteDialog by remember { mutableStateOf<ComicBook?>(null) }
+    var showRenameDialog by remember { mutableStateOf<ComicBook?>(null) }
+    var newTitle by remember { mutableStateOf("") }
     val tabs = listOf("Библиотека", "Избранное", "Статистика")
 
     Scaffold(
@@ -199,6 +201,10 @@ fun LibraryScreen(
                     onBookClick = onNavigateToReader,
                     onToggleFavorite = { viewModel.toggleFavorite(it) },
                     onNavigateToImport = onNavigateToImport,
+                    onRenameBook = { book ->
+                        newTitle = book.title
+                        showRenameDialog = book
+                    },
                     onDeleteBook = { book -> showDeleteDialog = book },
                     modifier = Modifier.weight(1f)
                 )
@@ -233,6 +239,45 @@ fun LibraryScreen(
             }
         )
     }
+
+    showRenameDialog?.let { book ->
+        AlertDialog(
+            onDismissRequest = { showRenameDialog = null },
+            title = { Text("Переименовать книгу?") },
+            text = {
+                Column {
+                    Text("Текущее название: ${book.title}")
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = newTitle,
+                        onValueChange = { newTitle = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("Новое название") },
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (newTitle.isNotBlank()) {
+                        viewModel.renameBook(book.id, newTitle)
+                        showRenameDialog = null
+                        newTitle = ""
+                    }
+                }) {
+                    Text("Переименовать")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showRenameDialog = null
+                    newTitle = ""
+                }) {
+                    Text("Отмена")
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -242,6 +287,7 @@ fun LibraryContent(
     onBookClick: (String) -> Unit,
     onToggleFavorite: (String) -> Unit,
     onNavigateToImport: () -> Unit,
+    onRenameBook: (ComicBook) -> Unit,
     onDeleteBook: (ComicBook) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -278,7 +324,8 @@ fun LibraryContent(
                 book = book,
                 onClick = { onBookClick(book.id) },
                 onToggleFavorite = { onToggleFavorite(book.id) },
-                onLongClick = { onDeleteBook(book) },
+                onRename = { onRenameBook(book) },
+                onDelete = { onDeleteBook(book) },
                 modifier = Modifier
             )
         }
@@ -291,15 +338,19 @@ fun BookCard(
     book: ComicBook,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
-    onLongClick: () -> Unit = {},
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     ElevatedCard(
         onClick = onClick,
         modifier = modifier
-            .pointerInput(onLongClick) {
+            .pointerInput(Unit) {
                 detectTapGestures(
-                    onLongPress = { onLongClick() },
+                    onLongPress = {
+                        // Show context menu
+                        onRename()
+                    },
                     onTap = { onClick() }
                 )
             }
@@ -624,6 +675,8 @@ fun FavoritesContent(
                 book = book,
                 onClick = { onBookClick(book.id) },
                 onToggleFavorite = {},
+                onRename = {},
+                onDelete = {},
                 modifier = Modifier
             )
         }

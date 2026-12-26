@@ -84,10 +84,9 @@ fun ReaderScreen(
     var panOffset by remember { mutableStateOf(Offset.Zero) }
 
     // Tap zone configuration (percentage of screen width)
-    val tapLeftZone = remember { mutableFloatStateOf(0.35f) } // 35% left
-    val tapRightZone = remember { mutableFloatStateOf(0.65f) } // 65% right
+    val tapLeftZone = remember { mutableFloatStateOf(0.35f) }
+    val tapRightZone = remember { mutableFloatStateOf(0.65f) }
 
-    // Hide controls on single-page books
     val isSinglePage = totalPages <= 1
     if (!isSinglePage) {
         androidx.compose.runtime.LaunchedEffect(currentPage) {
@@ -96,7 +95,6 @@ fun ReaderScreen(
         }
     }
 
-    // Column layout: TopAppBar at top, content fills middle, bottom at bottom
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -131,32 +129,6 @@ fun ReaderScreen(
                         }
                     },
                     actions = {
-                        IconButton(
-                            onClick = { zoom = (zoom - 0.25f).coerceAtLeast(1f) },
-                            enabled = zoom > 1f
-                        ) {
-                            Text(
-                                text = "−",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = if (zoom > 1f) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
-                            )
-                        }
-                        Text(
-                            text = "${(zoom * 100).toInt()}%",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = ReadleTextPrimary,
-                            modifier = Modifier.padding(horizontal = 4.dp)
-                        )
-                        IconButton(
-                            onClick = { zoom = (zoom + 0.25f).coerceAtMost(5f) },
-                            enabled = zoom < 5f
-                        ) {
-                            Text(
-                                text = "+",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = if (zoom < 5f) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
-                            )
-                        }
                         IconButton(onClick = {}) {
                             Text(
                                 text = if (book?.isFavorite == true) "❤" else "♡",
@@ -169,7 +141,7 @@ fun ReaderScreen(
             }
         }
 
-        // ===== CONTENT AREA — fills remaining space =====
+        // ===== CONTENT AREA =====
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -223,7 +195,6 @@ fun ReaderScreen(
                 }
             }
 
-            // Tap navigation — configurable zones
             TapNavigationLayer(
                 modifier = Modifier.fillMaxSize(),
                 onLeftTap = { viewModel.previousPage() },
@@ -256,7 +227,7 @@ fun ReaderScreen(
             }
         }
 
-        // ===== BOTTOM BAR =====
+        // ===== BOTTOM BAR — with zoom + modes =====
         AnimatedVisibility(
             visible = showControls && !isSinglePage,
             enter = fadeIn(animationSpec = tween(150)),
@@ -265,7 +236,6 @@ fun ReaderScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(80.dp)
                     .background(ReadleBackground)
                     .zIndex(2f)
             ) {
@@ -279,7 +249,7 @@ fun ReaderScreen(
                     shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 16.dp)
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                        // Page navigation
+                        // Row 1: Page nav + zoom
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -315,39 +285,79 @@ fun ReaderScreen(
 
                         Spacer(modifier = Modifier.height(4.dp))
 
-                        // Mode buttons
+                        // Row 2: Zoom controls + Mode buttons
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            ModeButton(
-                                icon = "🖼", label = "Стр",
-                                isSelected = state.mode == ReaderMode.SINGLE,
-                                onClick = { viewModel.setMode(ReaderMode.SINGLE) }
-                            )
-                            ModeButton(
-                                icon = "↔", label = "Разв",
-                                isSelected = state.mode == ReaderMode.SPREAD,
-                                onClick = { viewModel.setMode(ReaderMode.SPREAD) }
-                            )
-                            ModeButton(
-                                icon = "↕", label = "Лента",
-                                isSelected = state.mode == ReaderMode.SCROLL,
-                                onClick = { viewModel.setMode(ReaderMode.SCROLL) }
-                            )
-                            ModeButton(
-                                icon = "▦", label = "Пан",
-                                isSelected = state.mode == ReaderMode.PANEL,
-                                onClick = { viewModel.setMode(ReaderMode.PANEL) }
-                            )
-                            ModeButton(
-                                icon = "◉", label = "Бабл",
-                                isSelected = state.mode == ReaderMode.BUBBLE,
-                                onClick = { viewModel.setMode(ReaderMode.BUBBLE) }
-                            )
+                            // Zoom controls
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                IconButton(
+                                    onClick = { zoom = (zoom - 0.25f).coerceAtLeast(1f) },
+                                    enabled = zoom > 1f
+                                ) {
+                                    Text(
+                                        text = "−",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = if (zoom > 1f) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
+                                    )
+                                }
+                                Text(
+                                    text = "${(zoom * 100).toInt()}%",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = ReadleTextPrimary,
+                                    modifier = Modifier.padding(horizontal = 4.dp)
+                                )
+                                IconButton(
+                                    onClick = { zoom = (zoom + 0.25f).coerceAtMost(5f) },
+                                    enabled = zoom < 5f
+                                ) {
+                                    Text(
+                                        text = "+",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = if (zoom < 5f) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
+                                    )
+                                }
+                            }
+
+                            // Mode buttons
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                ModeButton(
+                                    icon = "🖼", label = "Стр",
+                                    isSelected = state.mode == ReaderMode.SINGLE,
+                                    onClick = { viewModel.setMode(ReaderMode.SINGLE) }
+                                )
+                                ModeButton(
+                                    icon = "↔", label = "Разв",
+                                    isSelected = state.mode == ReaderMode.SPREAD,
+                                    onClick = { viewModel.setMode(ReaderMode.SPREAD) }
+                                )
+                                ModeButton(
+                                    icon = "↕", label = "Лента",
+                                    isSelected = state.mode == ReaderMode.SCROLL,
+                                    onClick = { viewModel.setMode(ReaderMode.SCROLL) }
+                                )
+                                ModeButton(
+                                    icon = "▦", label = "Пан",
+                                    isSelected = state.mode == ReaderMode.PANEL,
+                                    onClick = { viewModel.setMode(ReaderMode.PANEL) }
+                                )
+                                ModeButton(
+                                    icon = "◉", label = "Бабл",
+                                    isSelected = state.mode == ReaderMode.BUBBLE,
+                                    onClick = { viewModel.setMode(ReaderMode.BUBBLE) }
+                                )
+                            }
                         }
                     }
                 }

@@ -83,6 +83,12 @@ class LibraryViewModel(
         }
     }
 
+    fun renameBook(id: String, newTitle: String) {
+        viewModelScope.launch {
+            comicRepo.renameBook(id, newTitle)
+        }
+    }
+
     /**
      * Import a comic file (CBZ/CBR/images).
      * @param uriPath Path to the file (from file picker)

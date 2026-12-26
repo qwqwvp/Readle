@@ -19,8 +19,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -65,34 +67,40 @@ fun PageViewer(
     format: ArchiveFormat,
     modifier: Modifier = Modifier,
 ) {
-    // PDF pages get white background, others get theme surface
     val bgColor = if (format == ArchiveFormat.PDF) Color.White else ReadleSurface
+
+    // Remember current values to access inside pointerInput without restart
+    val currentZoom by rememberUpdatedState(zoom)
+    val currentPan by rememberUpdatedState(panOffset)
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(bgColor)
     ) {
-        // Content layer — handles pinch-to-zoom + pan
-        // ONLY apply gesture detection for modes that need it (not SCROLL)
         if (mode in listOf(ReaderMode.SINGLE, ReaderMode.SPREAD, ReaderMode.ZOOM, ReaderMode.BUBBLE)) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .pointerInput(Unit) {
-                        // Track zoom across gesture
-                        var currentZoom by mutableFloatStateOf(zoom)
+                        // Track zoom multiplier across the gesture
+                        var gestureZoomMultiplier by mutableFloatStateOf(1f)
+                        var isGestureActive by mutableStateOf(false)
 
                         detectTransformGestures { _, panChange, zoomChange, _ ->
-                            // Apply zoomChange as a multiplier to current zoom
-                            val newZoom = (currentZoom * zoomChange).coerceIn(1f, 5f)
+                            // First frame of gesture: zoomChange is ~1f, initialize multiplier
+                            if (!isGestureActive) {
+                                gestureZoomMultiplier = currentZoom
+                                isGestureActive = true
+                            }
+                            
+                            // Apply zoom multiplier to gesture start zoom
+                            val newZoom = (gestureZoomMultiplier * zoomChange).coerceIn(1f, 5f)
                             val newPan = Offset(
-                                panOffset.x + panChange.x,
-                                panOffset.y + panChange.y
+                                currentPan.x + panChange.x,
+                                currentPan.y + panChange.y
                             )
                             onZoomPanChange(newZoom, newPan)
-                            // Update tracked zoom for next frame
-                            currentZoom = newZoom
                         }
                     }
             ) {
@@ -105,7 +113,6 @@ fun PageViewer(
                 }
             }
         } else {
-            // SCROLL mode — no gesture detection, just render
             when (mode) {
                 ReaderMode.SCROLL -> ScrollPageLayout(currentPageBytes, nextPageBytes, zoom, panOffset, bgColor)
                 ReaderMode.PANEL -> PanelModeLayout(currentPageBytes, panels, currentPanelIndex, zoom, panOffset, bgColor)

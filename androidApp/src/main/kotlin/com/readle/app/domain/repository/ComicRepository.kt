@@ -14,6 +14,7 @@ interface ComicRepository {
     fun getFavorites(): Flow<List<ComicBook>>
     suspend fun saveBook(book: ComicBook)
     suspend fun deleteBook(id: String)
+    suspend fun renameBook(id: String, newTitle: String)
     suspend fun toggleFavorite(id: String)
     suspend fun updateProgress(progress: ReadingProgress)
     fun getProgress(bookId: String): Flow<ReadingProgress?>
