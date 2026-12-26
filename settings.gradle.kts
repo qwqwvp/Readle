@@ -32,5 +32,5 @@ plugins {
 }
 
 include(":androidApp")
-// include(":desktopApp")  // KMP conflict - disabled
+include(":desktopApp")
 // include(":shared")       // KMP conflict - disabled

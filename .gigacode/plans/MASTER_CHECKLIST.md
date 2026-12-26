@@ -214,7 +214,7 @@
 | 9.5 | `build.gradle.kts` — Ktor | ✅ DONE | 3.0.3 |
 | 9.6 | `build.gradle.kts` — Jackson | ✅ DONE | databind + dataformat-xml |
 | 9.7 | `build.gradle.kts` — DataStore | ✅ DONE | 1.1.4 |
-| 9.8 | `build.gradle.kts` — junrar | 🗑 SKIPPED | Причина: не добавлен в libs.versions.toml |
+| 9.8 | `build.gradle.kts` — junrar | 🗑 SKIPPED | Причина: junrar не резолвится через JitPack в текущей конфигурации. CBR остаётся stub |
 | 9.9 | `AndroidManifest.xml` — permissions | 🗑 SKIPPED | Причина: нет READ_EXTERNAL_STORAGE, INTERNET. File picker работает через ActivityResultContracts |
 | 9.10 | `AndroidManifest.xml` — android:name | ✅ DONE | .ReadleApp |
 | 9.11 | `shared` модуль | 🗑 SKIPPED | Причина: KMP plugin conflict. Отключён в build.gradle.kts. Если нужен iOS/Desktop — включить |
@@ -230,7 +230,7 @@
 | 10.3 | SettingsScreen использует local state | `ui/settings/SettingsScreen.kt` | ⚠️ PARTIAL | mutableStateOf вместо collectAsState из ViewModel. Значения сбрасываются при пересоздании |
 | 10.4 | LibraryViewModel — Flow collect не отменяется | `ui/library/LibraryViewModel.kt` | ⚠️ PARTIAL | collect в init без cancel. Корутина висит вечно |
 | 10.5 | BubbleDetector — OOM на больших изображениях | `analysis/BubbleDetector.kt` | ⚠️ PARTIAL | IntArray(width * height) для 1920x2800 = 21MB. На 10 страниц = 200MB. Нужно inSampleSize |
-| 10.6 | PageViewer — zoom не применялся к изображениям | `ui/reader/PageViewer.kt` | ✅ DONE | graphicsLayer { scaleX = zoom; scaleY = zoom } добавлен ко всем layout-функциям (Single, Spread, Scroll, Panel, Bubble, Zoom) |
+| 10.6 | PageViewer — zoom не применялся к изображениям | `ui/reader/PageViewer.kt` | ✅ DONE | graphicsLayer { scaleX = zoom; scaleY = zoom } добавлен ко всем layout-функциям. Pinch-to-zoom через detectTransformGestures на отдельном слое (не конфликтует с tap-навигацией). Auto-reset zoom при смене страницы |
 | 10.7 | ImportScreen — Toast до завершения | `ui/import/ImportScreen.kt` | ⚠️ PARTIAL | Toast показывается после копирования файла, но не после сохранения в БД |
 | 10.8 | PDF файлы не открываются | `data/ArchiveProvider.kt` | ✅ DONE | Добавлен PdfArchiveReader с Android PdfRenderer. getPageBytes, getCoverPageBytes, getPageCount реализованы |
 | 10.9 | Данные пропадают при очистке кэша | `data/ArchiveProvider.kt` | ✅ DONE | discoverBooks() сканирует filesDir/books на старте. setBooksDir() вызывается в MainActivity. Auto-discover в extractBook() |
@@ -289,6 +289,8 @@
 | 2025-01-01 | BUILD SUCCESSFUL, MASTER_CHECKLIST обновлён (56/108 = 52%) | Assistant |
 | 2026-01-26 | PDF поддержка: PdfArchiveReader + discoverBooks() для восстановления после process death | Assistant |
 | 2026-01-26 | Zoom: graphicsLayer { scaleX/scaleY = zoom } применён ко всем layout-функциям PageViewer | Assistant |
+| 2026-01-26 | Pinch-to-zoom: разделены pointer-слои (внутренний для зума, внешний для навигации). Auto-reset zoom при смене страницы. Инициализация git репозитория, первый коммит (112 файлов) | Assistant |
+| 2026-01-26 | Fix: IllegalStateException Koin not initialized — убран get<ArchiveProvider>() из onCreate | Assistant |
 
 ---
 
