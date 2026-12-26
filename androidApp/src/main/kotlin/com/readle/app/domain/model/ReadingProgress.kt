@@ -1,8 +1,11 @@
 package com.readle.app.domain.model
 
+import kotlinx.serialization.Serializable
+
 /**
  * Tracks reading progress for a book.
  */
+@Serializable
 data class ReadingProgress(
     val bookId: String,
     val currentPage: Int = 0,

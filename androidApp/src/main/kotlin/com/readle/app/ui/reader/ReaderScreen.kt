@@ -154,188 +154,161 @@ fun ReaderScreen(
             enter = fadeIn(animationSpec = tween(200)) + slideInVertically(initialOffsetY = { it / 4 }),
             exit = fadeOut(animationSpec = tween(200)) + slideOutVertically(targetOffsetY = { it / 4 })
         ) {
-            Box(modifier = Modifier.fillMaxWidth().zIndex(1f)) {
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = book?.title ?: "Reading",
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Text("‹", style = MaterialTheme.typography.titleLarge)
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = {}) {
-                            Text(
-                                text = if (book?.isFavorite == true) "❤" else "♡",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = if (book?.isFavorite == true) Color(0xFFFF5252) else ReadleTextPrimary
-                            )
-                        }
-                        IconButton(onClick = {}) {
-                            Text(
-                                text = when (state.mode) {
-                                    ReaderMode.SINGLE -> "🖼"
-                                    ReaderMode.SPREAD -> "↔"
-                                    ReaderMode.SCROLL -> "↕"
-                                    ReaderMode.PANEL -> "▦"
-                                    ReaderMode.BUBBLE -> "◉"
-                                    ReaderMode.ZOOM -> "＋"
-                                },
-                                style = MaterialTheme.typography.titleMedium,
-                                color = ReadlePrimaryLight
-                            )
-                        }
+            TopAppBar(
+                title = {
+                    Text(
+                        text = book?.title ?: "Reading",
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Text("‹", style = MaterialTheme.typography.titleLarge)
                     }
-                )
-            }
+                },
+                actions = {
+                    // Zoom controls in top bar
+                    IconButton(
+                        onClick = { zoom = (zoom - 0.25f).coerceAtLeast(1f) },
+                        enabled = zoom > 1f
+                    ) {
+                        Text(
+                            text = "−",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (zoom > 1f) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
+                        )
+                    }
+                    Text(
+                        text = "${(zoom * 100).toInt()}%",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = ReadleTextPrimary,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                    IconButton(
+                        onClick = { zoom = (zoom + 0.25f).coerceAtMost(5f) },
+                        enabled = zoom < 5f
+                    ) {
+                        Text(
+                            text = "+",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (zoom < 5f) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
+                        )
+                    }
+                    IconButton(onClick = {}) {
+                        Text(
+                            text = if (book?.isFavorite == true) "❤" else "♡",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (book?.isFavorite == true) Color(0xFFFF5252) else ReadleTextPrimary
+                        )
+                    }
+                }
+            )
         }
 
-        // ===== BOTTOM BAR =====
+        // ===== PROGRESS BAR =====
+        AnimatedVisibility(
+            visible = showControls,
+            enter = fadeIn(animationSpec = tween(200)),
+            exit = fadeOut(animationSpec = tween(200))
+        ) {
+            LinearProgressIndicator(
+                progress = if (totalPages > 0) ((currentPage + 1) / totalPages.toFloat()).coerceAtMost(1f) else 0f,
+                modifier = Modifier.fillMaxWidth().height(3.dp),
+                color = ReadlePrimary,
+                trackColor = ReadleSurfaceVariant
+            )
+        }
+
+        // ===== BOTTOM BAR — compact mode buttons + page nav =====
         AnimatedVisibility(
             visible = showControls,
             enter = fadeIn(animationSpec = tween(200)) + slideInVertically(initialOffsetY = { it / 2 }),
             exit = fadeOut(animationSpec = tween(200)) + slideOutVertically(targetOffsetY = { it / 2 })
         ) {
-            Column(
+            Card(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .zIndex(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp)
+                    .padding(bottom = 8.dp)
+                    .shadow(8.dp, RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)),
+                colors = CardDefaults.cardColors(containerColor = ReadleSurface.copy(alpha = 0.95f)),
+                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 16.dp)
             ) {
-                // Progress bar
-                LinearProgressIndicator(
-                    progress = if (totalPages > 0) (currentPage + 1) / totalPages.toFloat() else 0f,
-                    modifier = Modifier.fillMaxWidth().height(4.dp),
-                    color = ReadlePrimary,
-                    trackColor = ReadleSurfaceVariant
-                )
-
-                // Compact bottom card
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .padding(bottom = 16.dp)
-                        .shadow(8.dp, RoundedCornerShape(16.dp)),
-                    colors = CardDefaults.cardColors(containerColor = ReadleSurface.copy(alpha = 0.95f)),
-                    shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 16.dp)
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        // Row 1: Page nav + page count
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    // Page navigation row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            onClick = { viewModel.previousPage() },
+                            enabled = currentPage > 0
                         ) {
-                            IconButton(
-                                onClick = { viewModel.previousPage() },
-                                enabled = currentPage > 0
-                            ) {
-                                Text(
-                                    text = "‹",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = if (currentPage > 0) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
-                                )
-                            }
                             Text(
-                                text = "${currentPage + 1} / $totalPages",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Medium,
-                                color = ReadleTextPrimary
+                                text = "‹",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = if (currentPage > 0) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
                             )
-                            IconButton(
-                                onClick = { viewModel.nextPage() },
-                                enabled = currentPage < totalPages - 1
-                            ) {
-                                Text(
-                                    text = "›",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = if (currentPage < totalPages - 1) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
-                                )
-                            }
                         }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        // Row 2: Mode buttons (horizontal scroll) + zoom
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        Text(
+                            text = "${currentPage + 1} / $totalPages",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = ReadleTextPrimary
+                        )
+                        IconButton(
+                            onClick = { viewModel.nextPage() },
+                            enabled = currentPage < totalPages - 1
                         ) {
-                            // Mode buttons — horizontal scroll
-                            Row(
-                                modifier = Modifier.weight(1f),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                ModeButton(
-                                    icon = "🖼", label = "Стр",
-                                    isSelected = state.mode == ReaderMode.SINGLE,
-                                    onClick = { viewModel.setMode(ReaderMode.SINGLE) }
-                                )
-                                ModeButton(
-                                    icon = "↔", label = "Разв",
-                                    isSelected = state.mode == ReaderMode.SPREAD,
-                                    onClick = { viewModel.setMode(ReaderMode.SPREAD) }
-                                )
-                                ModeButton(
-                                    icon = "↕", label = "Лента",
-                                    isSelected = state.mode == ReaderMode.SCROLL,
-                                    onClick = { viewModel.setMode(ReaderMode.SCROLL) }
-                                )
-                                ModeButton(
-                                    icon = "▦", label = "Пан",
-                                    isSelected = state.mode == ReaderMode.PANEL,
-                                    onClick = { viewModel.setMode(ReaderMode.PANEL) }
-                                )
-                                ModeButton(
-                                    icon = "◉", label = "Бабл",
-                                    isSelected = state.mode == ReaderMode.BUBBLE,
-                                    onClick = { viewModel.setMode(ReaderMode.BUBBLE) }
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(8.dp))
-
-                            // Zoom controls
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                IconButton(
-                                    onClick = { zoom = (zoom - 0.25f).coerceAtLeast(1f) },
-                                    enabled = zoom > 1f
-                                ) {
-                                    Text(
-                                        text = "−",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = if (zoom > 1f) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
-                                    )
-                                }
-                                Text(
-                                    text = "${(zoom * 100).toInt()}%",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = ReadleTextPrimary,
-                                )
-                                IconButton(
-                                    onClick = { zoom = (zoom + 0.25f).coerceAtMost(5f) },
-                                    enabled = zoom < 5f
-                                ) {
-                                    Text(
-                                        text = "+",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = if (zoom < 5f) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
-                                    )
-                                }
-                            }
+                            Text(
+                                text = "›",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = if (currentPage < totalPages - 1) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
+                            )
                         }
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    // Mode buttons — horizontal scroll
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ModeButton(
+                            icon = "🖼", label = "Стр",
+                            isSelected = state.mode == ReaderMode.SINGLE,
+                            onClick = { viewModel.setMode(ReaderMode.SINGLE) }
+                        )
+                        ModeButton(
+                            icon = "↔", label = "Разв",
+                            isSelected = state.mode == ReaderMode.SPREAD,
+                            onClick = { viewModel.setMode(ReaderMode.SPREAD) }
+                        )
+                        ModeButton(
+                            icon = "↕", label = "Лента",
+                            isSelected = state.mode == ReaderMode.SCROLL,
+                            onClick = { viewModel.setMode(ReaderMode.SCROLL) }
+                        )
+                        ModeButton(
+                            icon = "▦", label = "Пан",
+                            isSelected = state.mode == ReaderMode.PANEL,
+                            onClick = { viewModel.setMode(ReaderMode.PANEL) }
+                        )
+                        ModeButton(
+                            icon = "◉", label = "Бабл",
+                            isSelected = state.mode == ReaderMode.BUBBLE,
+                            onClick = { viewModel.setMode(ReaderMode.BUBBLE) }
+                        )
                     }
                 }
             }
@@ -354,11 +327,11 @@ fun ModeButton(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 2.dp)
+            .padding(horizontal = 4.dp, vertical = 2.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
+                .size(32.dp)
                 .clip(CircleShape)
                 .background(
                     if (isSelected) ReadlePrimary.copy(alpha = 0.2f) else Color.Transparent
@@ -367,7 +340,7 @@ fun ModeButton(
         ) {
             Text(
                 text = icon,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.bodySmall,
                 color = if (isSelected) ReadlePrimary else ReadleTextSecondary
             )
         }

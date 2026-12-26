@@ -11,6 +11,7 @@ import com.readle.app.ui.import.ImportViewModel
 import com.readle.app.ui.library.LibraryViewModel
 import com.readle.app.ui.reader.ReaderViewModel
 import com.readle.app.ui.settings.SettingsViewModel
+import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.module
 
@@ -18,9 +19,9 @@ import org.koin.dsl.module
  * Core Koin module: Repository implementations, ViewModels, and detectors.
  */
 val appModule = module {
-    // Repository implementations (InMemory for MVP)
-    single<ComicRepository> { InMemoryComicRepository() }
-    single<BookmarkRepository> { InMemoryBookmarkRepository() }
+    // Repository implementations (InMemory + file persistence)
+    single<ComicRepository> { InMemoryComicRepository(androidContext()) }
+    single<BookmarkRepository> { InMemoryBookmarkRepository(androidContext()) }
     single<ArchiveRepository> { com.readle.app.data.ArchiveProvider() }
     single<TranslationRepository> { InMemoryTranslationRepository() }
 

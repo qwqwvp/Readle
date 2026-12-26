@@ -219,7 +219,7 @@ class ReaderViewModel(
     }
 
     private fun updateProgress() {
-        val readPercentage = if (_totalPages > 0) _currentPage.toFloat() / _totalPages else 0f
+        val readPercentage = if (_totalPages > 0) ((_currentPage + 1) / _totalPages.toFloat()).coerceAtMost(1f) else 0f
         val rp = ReadingProgress(
             bookId = _bookId,
             currentPage = _currentPage,

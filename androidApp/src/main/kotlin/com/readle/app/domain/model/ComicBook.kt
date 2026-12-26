@@ -1,8 +1,11 @@
 package com.readle.app.domain.model
 
+import kotlinx.serialization.Serializable
+
 /**
  * Represents a comic/manga/manhwa book in the library.
  */
+@Serializable
 data class ComicBook(
     val id: String,
     val title: String,
@@ -30,9 +33,9 @@ data class ComicBook(
     val isFavorite: Boolean = false,
     val fileSize: Long,
     val checksum: String,
-    val cfKind: String? = null,        // comic, manga, manhwa, manhua, webtoon
+    val cfKind: String? = null,
     val cfWebtoon: Boolean = false,
-    val cfDirection: Boolean? = null,   // true = RTL
+    val cfDirection: Boolean? = null,
     val cfProvenance: Map<String, String> = emptyMap(),
     val cfManualFields: Set<String> = emptySet(),
 ) {
@@ -42,6 +45,7 @@ data class ComicBook(
         get() = progress?.readPercentage ?: 0f
 }
 
+@Serializable
 enum class ArchiveFormat {
     CBZ, CBR, ZIP, IMAGE, PDF, UNKNOWN;
 

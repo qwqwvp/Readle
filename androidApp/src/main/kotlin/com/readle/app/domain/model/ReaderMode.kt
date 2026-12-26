@@ -1,5 +1,7 @@
 package com.readle.app.domain.model
 
+import kotlinx.serialization.Serializable
+
 /**
  * Reading mode for the comic viewer.
  */
