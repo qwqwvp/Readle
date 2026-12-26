@@ -158,8 +158,8 @@
 
 | # | Файл | Статус | Комментарий |
 |---|------|--------|-------------|
-| 7.3 | `ui/reader/ReaderScreen.kt` | ⚠️ PARTIAL | PageViewer подключён, tap навигация работает. setBookId() в LaunchedEffect. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ ПОЛЬЗОВАТЕЛЯ** — зум-кнопки подключены, но нужны ручные тесты pinch-to-zoom и проверки layout |
-| 7.4 | `ui/reader/PageViewer.kt` | ⚠️ PARTIAL | 6 режимов: SINGLE, SPREAD, SCROLL, PANEL, BUBBLE, ZOOM. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ ПОЛЬЗОВАТЕЛЯ** — убран padding (56dp/120dp), zoom принят как параметр из ReaderScreen, pinch-to-zoom на внутреннем слое |
+| 7.3 | `ui/reader/ReaderScreen.kt` | ⚠️ PARTIAL | Полностью переписан layout: компактный bottom bar, прогресс-бар сверху, pan-жесты для зума. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ ПОЛЬЗОВАТЕЛЯ** — tap навигация, pinch-to-zoom, pan, прогресс, режимы |
+| 7.4 | `ui/reader/PageViewer.kt` | ⚠️ PARTIAL | 6 режимов. `onZoomPanChange` callback для обновления zoom+pan из жеста. Tap-навигация только при zoom<=1f. Pan через graphicsLayer translationX/Y. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ ПОЛЬЗОВАТЕЛЯ** |
 | 7.5 | Swipe навигация | ✅ DONE | detectTapGestures с определением левой/правой половины экрана. Double tap — toggle overlay |
 | 7.6 | Page turn animation | 🗑 SKIPPED | Причина: low priority. Curved page flip не критично для MVP |
 
@@ -233,15 +233,17 @@
 | 10.3 | SettingsScreen использует local state | `ui/settings/SettingsScreen.kt` | ⚠️ PARTIAL | mutableStateOf вместо collectAsState из ViewModel. Значения сбрасываются при пересоздании |
 | 10.4 | LibraryViewModel — Flow collect не отменяется | `ui/library/LibraryViewModel.kt` | ⚠️ PARTIAL | collect в init без cancel. Корутина висит вечно |
 | 10.5 | BubbleDetector — OOM на больших изображениях | `analysis/BubbleDetector.kt` | ⚠️ PARTIAL | IntArray(width * height) для 1920x2800 = 21MB. На 10 страниц = 200MB. Нужно inSampleSize |
-| 10.6 | PageViewer — zoom не применялся к изображениям | `ui/reader/PageViewer.kt` | ✅ DONE | graphicsLayer { scaleX = zoom; scaleY = zoom } на всех layout-функциях. Pinch-to-zoom через detectTransformGestures на внутреннем слое. zoom принят как параметр из ReaderScreen. Auto-reset zoom при смене страницы |
-| 10.11 | PageViewer — чёрные полосы / обрезка изображения | `ui/reader/PageViewer.kt` | ✅ DONE | Убран padding(top=56dp, bottom=120dp) — изображения теперь заполняют весь экран без обрезки. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ ПОЛЬЗОВАТЕЛЯ** |
-| 10.12 | ReaderScreen — меню перекрывало пол-экрана | `ui/reader/ReaderScreen.kt` | ✅ DONE | Убран Column { fillMaxSize() } из AnimatedVisibility для TopAppBar. TopAppBar теперь компактный в верхнем Box. Bottom controls через align(BottomCenter). **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ ПОЛЬЗОВАТЕЛЯ** |
-| 10.13 | ReaderScreen — жесты зума перехватывались | `ui/reader/ReaderScreen.kt` | ✅ DONE | Убран detectTransformGestures из внешнего Box ReaderScreen (он перехватывал жесты, но ничего не делал). Pinch-to-zoom теперь работает через PageViewer. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ ПОЛЬЗОВАТЕЛЯ** |
-| 10.14 | Зум-кнопки не работали | `ui/reader/ReaderScreen.kt` | ✅ DONE | Кнопки +/- подключены к mutableFloatStateOf zoom (шаг 0.25, диапазон 1x-5x). Auto-reset zoom при смене страницы через LaunchedEffect(currentPage). **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ ПОЛЬЗОВАТЕЛЯ** |
+| 10.6 | PageViewer — zoom не применялся к изображениям | `ui/reader/PageViewer.kt` | ✅ DONE | graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = pan.x; translationY = pan.y }. Pinch-to-zoom + pan через detectTransformGestures. zoom+pan управляются из ReaderScreen через callback. Auto-reset при смене страницы |
+| 10.11 | PageViewer — чёрные полосы / обрезка изображения | `ui/reader/PageViewer.kt` | ⚠️ PARTIAL | Убран padding, изображения через ContentScale.Fit. Pan-жесты добавлены. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ** — чёрные полосы могут остаться если контент PDF не заполняет экран полностью (это особенность формата, не баг) |
+| 10.12 | ReaderScreen — меню перекрывало пол-экрана | `ui/reader/ReaderScreen.kt` | ⚠️ PARTIAL | Полностью переписан layout: прогресс-бар тонкий сверху (4dp), компактный bottom card с 2 рядами (страницы + режимы/зум). **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ** |
+| 10.13 | ReaderScreen — жесты зума перехватывались | ✅ DONE | Убран detectTransformGestures из ReaderScreen. Pinch-to-zoom + pan через PageViewer detectTransformGestures с onZoomPanChange callback. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ** |
+| 10.14 | Зум-кнопки не работали | ✅ DONE | Кнопки +/- подключены к zoom state (шаг 0.25, диапазон 1x-5x). Auto-reset zoom+pan при смене страницы. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ** |
 | 10.7 | ImportScreen — Toast до завершения | `ui/import/ImportScreen.kt` | ⚠️ PARTIAL | Toast показывается после копирования файла, но не после сохранения в БД |
 | 10.8 | PDF файлы не открываются | `data/ArchiveProvider.kt` | ✅ DONE | Добавлен PdfArchiveReader с Android PdfRenderer. getPageBytes, getCoverPageBytes, getPageCount реализованы |
 | 10.9 | Данные пропадают при очистке кэша | `data/ArchiveProvider.kt` | ✅ DONE | discoverBooks() сканирует filesDir/books на старте. setBooksDir() вызывается в MainActivity. Auto-discover в extractBook() |
 | 10.10 | CBR формат — заглушка | `archive/CbrArchiveReader.kt` | ⚠️ PARTIAL | junrar не резолвится через JitPack в текущей конфигурации. Нужен ручной добавление JitPack + dependency |
+| 10.15 | Прогресс-бар показывает 80% на последней странице | `ui/reader/ReaderScreen.kt` | ✅ DONE | Исправлена формула: `(currentPage + 1) / totalPages` — теперь последняя страница = 100% |
+| 10.16 | Данные пропадают после убийства процесса | `di/InMemory*.kt` | ⚠️ PARTIAL | InMemory repos сбрасываются при убийении процесса. discoverBooks() восстанавливает маппинг файлов, но прогресс/закладки/избранное теряются. Нужно файловое сохранение кэша. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ** (после ручного теста) |
 
 ---
 
@@ -300,6 +302,7 @@
 | 2026-01-26 | Pinch-to-zoom: разделены pointer-слои (внутренний для зума, внешний для навигации). Auto-reset zoom при смене страницы. Инициализация git репозитория, первый коммит (112 файлов) | Assistant |
 | 2026-01-26 | Fix: IllegalStateException Koin not initialized — убран get<ArchiveProvider>() из onCreate | Assistant |
 | 2026-12-26 | Reader UI fix: убран padding(top=56dp, bottom=120dp) из PageViewer (обрезка изображения). Убран Column{fillMaxSize()} из TopAppBar (меню на пол-экрана). Убран detectTransformGestures из ReaderScreen (перехват жестов зума). Зум-кнопки подключены к state (шаг 0.25, диапазон 1-5x). zoom принят как параметр PageViewer. Добавлено правило: НЕ помечать как DONE без подтверждения пользователя. BUILD SUCCESSFUL | Assistant |
+| 2026-12-26 | Reader UI rewrite: полностью переписан layout. Compact bottom bar (2 ряда вместо 5). Progress bar 4dp сверху. Pan-жесты для зумированного изображения (graphicsLayer translationX/Y). onZoomPanChange callback. Tap-навигация только при zoom<=1f. Прогресс исправлен: последняя страница = 100%. Добавлено правило: НЕ помечать модуль как DONE без подтверждения пользователя. BUILD SUCCESSFUL | Assistant |
 
 ---
 

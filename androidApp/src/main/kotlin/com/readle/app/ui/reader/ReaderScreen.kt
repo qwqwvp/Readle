@@ -7,7 +7,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,30 +19,29 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Divider
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
-
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -50,7 +50,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
+import androidx.compose.foundation.layout.width
 import com.readle.app.domain.model.Bubble
 import com.readle.app.domain.model.Panel
 import com.readle.app.domain.model.ReaderMode
@@ -70,24 +70,23 @@ fun ReaderScreen(
     onBack: () -> Unit,
     viewModel: ReaderViewModel = koinViewModel(),
 ) {
-    // Set the current book ID for the ViewModel
     androidx.compose.runtime.LaunchedEffect(bookId) {
         viewModel.setBookId(bookId)
         viewModel.loadBook()
     }
 
     val state by viewModel.state.collectAsState()
-    val progress by viewModel.progress.collectAsState()
     val book = viewModel.getBook()
     val totalPages = viewModel.getTotalPages()
     val currentPage = viewModel.getCurrentPage()
 
     var showControls by remember { mutableStateOf(true) }
     var zoom by remember { mutableFloatStateOf(1f) }
+    var panOffset by remember { mutableStateOf(Offset.Zero) }
 
-    // Reset zoom when page changes
     androidx.compose.runtime.LaunchedEffect(currentPage) {
         zoom = 1f
+        panOffset = Offset.Zero
     }
 
     Box(
@@ -95,7 +94,7 @@ fun ReaderScreen(
             .fillMaxSize()
             .background(ReadleBackground)
     ) {
-        // Page content area — tap to toggle controls, NO gesture interception
+        // ===== IMAGE AREA =====
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -106,10 +105,8 @@ fun ReaderScreen(
         ) {
             val currentPageData = state.pages[currentPage]
             val nextPageData = state.pages[currentPage + 1]
-
             val currentPageBytes = currentPageData?.bytes
             val nextPageBytes = nextPageData?.bytes
-
             val panels = currentPageData?.panels ?: emptyList()
             val bubbles = currentPageData?.bubbles ?: emptyList()
 
@@ -133,44 +130,39 @@ fun ReaderScreen(
                 onBubbleIndexChange = {},
                 onPanelIndexChange = {},
                 zoom = zoom,
+                panOffset = panOffset,
+                onZoomPanChange = { newZoom, newPan ->
+                    zoom = newZoom
+                    panOffset = newPan
+                },
                 modifier = Modifier.fillMaxSize()
             )
 
-            // Loading indicator
             if (state.isLoading) {
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(ReadleBackground.copy(alpha = 0.7f)),
+                    modifier = Modifier.fillMaxSize().background(ReadleBackground.copy(alpha = 0.7f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    androidx.compose.material3.CircularProgressIndicator(
-                        color = ReadlePrimary,
-                        strokeWidth = 3.dp
-                    )
+                    androidx.compose.material3.CircularProgressIndicator(color = ReadlePrimary, strokeWidth = 3.dp)
                 }
             }
         }
 
-        // Top controls — compact, not fillMaxSize
+        // ===== TOP BAR =====
         AnimatedVisibility(
             visible = showControls,
             enter = fadeIn(animationSpec = tween(200)) + slideInVertically(initialOffsetY = { it / 4 }),
             exit = fadeOut(animationSpec = tween(200)) + slideOutVertically(targetOffsetY = { it / 4 })
         ) {
-            // Top bar
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .zIndex(1f)
-            ) {
+            Box(modifier = Modifier.fillMaxWidth().zIndex(1f)) {
                 TopAppBar(
                     title = {
                         Text(
                             text = book?.title ?: "Reading",
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.titleMedium
                         )
                     },
                     navigationIcon = {
@@ -179,14 +171,14 @@ fun ReaderScreen(
                         }
                     },
                     actions = {
-                        IconButton(onClick = { /* toggle favorite */ }) {
+                        IconButton(onClick = {}) {
                             Text(
                                 text = if (book?.isFavorite == true) "❤" else "♡",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = if (book?.isFavorite == true) Color(0xFFFF5252) else ReadleTextPrimary
                             )
                         }
-                        IconButton(onClick = { /* show mode menu */ }) {
+                        IconButton(onClick = {}) {
                             Text(
                                 text = when (state.mode) {
                                     ReaderMode.SINGLE -> "🖼"
@@ -200,15 +192,12 @@ fun ReaderScreen(
                                 color = ReadlePrimaryLight
                             )
                         }
-                        IconButton(onClick = { /* Settings */ }) {
-                            Text("⚙", style = MaterialTheme.typography.titleMedium)
-                        }
                     }
                 )
             }
         }
 
-        // Bottom controls
+        // ===== BOTTOM BAR =====
         AnimatedVisibility(
             visible = showControls,
             enter = fadeIn(animationSpec = tween(200)) + slideInVertically(initialOffsetY = { it / 2 }),
@@ -219,18 +208,26 @@ fun ReaderScreen(
                     .align(Alignment.BottomCenter)
                     .zIndex(1f)
             ) {
-                // Page indicator
+                // Progress bar
+                LinearProgressIndicator(
+                    progress = if (totalPages > 0) (currentPage + 1) / totalPages.toFloat() else 0f,
+                    modifier = Modifier.fillMaxWidth().height(4.dp),
+                    color = ReadlePrimary,
+                    trackColor = ReadleSurfaceVariant
+                )
+
+                // Compact bottom card
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
+                        .padding(horizontal = 16.dp)
                         .padding(bottom = 16.dp)
                         .shadow(8.dp, RoundedCornerShape(16.dp)),
                     colors = CardDefaults.cardColors(containerColor = ReadleSurface.copy(alpha = 0.95f)),
                     shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 16.dp)
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        // Page numbers
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        // Row 1: Page nav + page count
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -246,14 +243,12 @@ fun ReaderScreen(
                                     color = if (currentPage > 0) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
                                 )
                             }
-
                             Text(
                                 text = "${currentPage + 1} / $totalPages",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Medium,
                                 color = ReadleTextPrimary
                             )
-
                             IconButton(
                                 onClick = { viewModel.nextPage() },
                                 enabled = currentPage < totalPages - 1
@@ -266,90 +261,79 @@ fun ReaderScreen(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // Progress bar
-                        LinearProgressIndicator(
-                            progress = if (totalPages > 0) (currentPage.toFloat() + 1) / totalPages else 0f,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp),
-                            color = ReadlePrimary,
-                            trackColor = ReadleSurfaceVariant
-                        )
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // Mode buttons
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly
-                        ) {
-                            ModeButton(
-                                icon = "🖼",
-                                label = "Стр.",
-                                isSelected = state.mode == ReaderMode.SINGLE,
-                                onClick = { viewModel.setMode(ReaderMode.SINGLE) }
-                            )
-                            ModeButton(
-                                icon = "↔",
-                                label = "Разв.",
-                                isSelected = state.mode == ReaderMode.SPREAD,
-                                onClick = { viewModel.setMode(ReaderMode.SPREAD) }
-                            )
-                            ModeButton(
-                                icon = "↕",
-                                label = "Лента",
-                                isSelected = state.mode == ReaderMode.SCROLL,
-                                onClick = { viewModel.setMode(ReaderMode.SCROLL) }
-                            )
-                            ModeButton(
-                                icon = "▦",
-                                label = "Пан.",
-                                isSelected = state.mode == ReaderMode.PANEL,
-                                onClick = { viewModel.setMode(ReaderMode.PANEL) }
-                            )
-                            ModeButton(
-                                icon = "◉",
-                                label = "Бабл",
-                                isSelected = state.mode == ReaderMode.BUBBLE,
-                                onClick = { viewModel.setMode(ReaderMode.BUBBLE) }
-                            )
-                        }
-
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        // Zoom controls — connected to zoom state
+                        // Row 2: Mode buttons (horizontal scroll) + zoom
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center,
+                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            IconButton(
-                                onClick = { zoom = (zoom - 0.25f).coerceAtLeast(1f) },
-                                enabled = zoom > 1f
+                            // Mode buttons — horizontal scroll
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = "−",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = if (zoom > 1f) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
+                                ModeButton(
+                                    icon = "🖼", label = "Стр",
+                                    isSelected = state.mode == ReaderMode.SINGLE,
+                                    onClick = { viewModel.setMode(ReaderMode.SINGLE) }
+                                )
+                                ModeButton(
+                                    icon = "↔", label = "Разв",
+                                    isSelected = state.mode == ReaderMode.SPREAD,
+                                    onClick = { viewModel.setMode(ReaderMode.SPREAD) }
+                                )
+                                ModeButton(
+                                    icon = "↕", label = "Лента",
+                                    isSelected = state.mode == ReaderMode.SCROLL,
+                                    onClick = { viewModel.setMode(ReaderMode.SCROLL) }
+                                )
+                                ModeButton(
+                                    icon = "▦", label = "Пан",
+                                    isSelected = state.mode == ReaderMode.PANEL,
+                                    onClick = { viewModel.setMode(ReaderMode.PANEL) }
+                                )
+                                ModeButton(
+                                    icon = "◉", label = "Бабл",
+                                    isSelected = state.mode == ReaderMode.BUBBLE,
+                                    onClick = { viewModel.setMode(ReaderMode.BUBBLE) }
                                 )
                             }
-                            Text(
-                                text = "${(zoom * 100).toInt()}%",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = ReadleTextPrimary,
-                                modifier = Modifier.padding(horizontal = 12.dp)
-                            )
-                            IconButton(
-                                onClick = { zoom = (zoom + 0.25f).coerceAtMost(5f) },
-                                enabled = zoom < 5f
+
+                            Spacer(modifier = Modifier.width(8.dp))
+
+                            // Zoom controls
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
+                                IconButton(
+                                    onClick = { zoom = (zoom - 0.25f).coerceAtLeast(1f) },
+                                    enabled = zoom > 1f
+                                ) {
+                                    Text(
+                                        text = "−",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = if (zoom > 1f) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
+                                    )
+                                }
                                 Text(
-                                    text = "+",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = if (zoom < 5f) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
+                                    text = "${(zoom * 100).toInt()}%",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = ReadleTextPrimary,
                                 )
+                                IconButton(
+                                    onClick = { zoom = (zoom + 0.25f).coerceAtMost(5f) },
+                                    enabled = zoom < 5f
+                                ) {
+                                    Text(
+                                        text = "+",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = if (zoom < 5f) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
+                                    )
+                                }
                             }
                         }
                     }
@@ -370,11 +354,11 @@ fun ModeButton(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .padding(horizontal = 6.dp, vertical = 2.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(36.dp)
                 .clip(CircleShape)
                 .background(
                     if (isSelected) ReadlePrimary.copy(alpha = 0.2f) else Color.Transparent
@@ -387,7 +371,6 @@ fun ModeButton(
                 color = if (isSelected) ReadlePrimary else ReadleTextSecondary
             )
         }
-        Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,

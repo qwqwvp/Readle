@@ -3,13 +3,8 @@ package com.readle.app.ui.reader
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.util.VelocityTracker
-import kotlin.math.abs
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,13 +20,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -40,7 +34,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.readle.app.domain.model.Bubble
 import com.readle.app.domain.model.Panel
@@ -51,11 +44,8 @@ import com.readle.app.ui.theme.ReadlePrimaryLight
 import com.readle.app.ui.theme.ReadleSurface
 import com.readle.app.ui.theme.ReadleTextPrimary
 import com.readle.app.ui.theme.ReadleTextSecondary
+import androidx.compose.ui.graphics.graphicsLayer
 
-/**
- * Core page viewer for comic reading.
- * Supports: SINGLE, SPREAD, SCROLL, PANEL, BUBBLE, ZOOM modes.
- */
 @Composable
 fun PageViewer(
     currentPageBytes: ByteArray?,
@@ -72,71 +62,70 @@ fun PageViewer(
     onBubbleIndexChange: (Int) -> Unit,
     onPanelIndexChange: (Int) -> Unit,
     zoom: Float,
+    panOffset: Offset,
+    onZoomPanChange: (newZoom: Float, newPan: Offset) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showOverlay by remember { mutableStateOf(true) }
-
-    // Reset zoom when page changes
-    androidx.compose.runtime.LaunchedEffect(currentPageBytes) {
-        // Zoom will be reset by parent composable
-    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(ReadleBackground)
     ) {
-        // Inner content layer — handles pinch-to-zoom
+        // Content layer — handles pinch-to-zoom + pan
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(mode) {
-                    // Pinch-to-zoom: only in modes that support it
+                .pointerInput(mode, zoom) {
                     if (mode in listOf(ReaderMode.SINGLE, ReaderMode.SPREAD, ReaderMode.ZOOM, ReaderMode.BUBBLE)) {
                         detectTransformGestures(
-                            onGesture = { _, _, zoomChange, _ ->
-                                // Zoom change is applied directly — parent manages state
+                            onGesture = { _, panChange, zoomChange, _ ->
+                                val newZoom = (zoom * zoomChange).coerceIn(1f, 5f)
+                                val newPan = Offset(
+                                    panOffset.x + panChange.x,
+                                    panOffset.y + panChange.y
+                                )
+                                onZoomPanChange(newZoom, newPan)
                             }
                         )
                     }
                 }
         ) {
-            // No padding — image should fill the entire screen
             when (mode) {
-                ReaderMode.SINGLE -> SinglePageLayout(currentPageBytes, zoom)
-                ReaderMode.SPREAD -> SpreadPageLayout(currentPageBytes, nextPageBytes, zoom, rtl)
-                ReaderMode.SCROLL -> ScrollPageLayout(currentPageBytes, nextPageBytes, zoom)
-                ReaderMode.PANEL -> PanelModeLayout(currentPageBytes, panels, currentPanelIndex, zoom)
-                ReaderMode.BUBBLE -> BubbleModeLayout(currentPageBytes, bubbles, currentBubbleIndex, zoom, onBubbleTap)
-                ReaderMode.ZOOM -> ZoomPageLayout(currentPageBytes, zoom)
+                ReaderMode.SINGLE -> SinglePageLayout(currentPageBytes, zoom, panOffset)
+                ReaderMode.SPREAD -> SpreadPageLayout(currentPageBytes, nextPageBytes, zoom, panOffset, rtl)
+                ReaderMode.SCROLL -> ScrollPageLayout(currentPageBytes, nextPageBytes, zoom, panOffset)
+                ReaderMode.PANEL -> PanelModeLayout(currentPageBytes, panels, currentPanelIndex, zoom, panOffset)
+                ReaderMode.BUBBLE -> BubbleModeLayout(currentPageBytes, bubbles, currentBubbleIndex, zoom, panOffset, onBubbleTap)
+                ReaderMode.ZOOM -> ZoomPageLayout(currentPageBytes, zoom, panOffset)
             }
         }
 
-        // Outer overlay layer — handles tap navigation (doesn't interfere with zoom)
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onTap = { offset ->
-                            // Tap on left/right half for navigation
-                            if (offset.x < size.width / 2) {
-                                onNavigate(-1) // Previous
-                            } else {
-                                onNavigate(1) // Next
+        // Tap navigation layer — only works when not zoomed
+        if (zoom <= 1f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onTap = { offset ->
+                                if (offset.x < size.width / 2) {
+                                    onNavigate(-1)
+                                } else {
+                                    onNavigate(1)
+                                }
+                            },
+                            onDoubleTap = {
+                                showOverlay = !showOverlay
                             }
-                        },
-                        onDoubleTap = { offset ->
-                            showOverlay = !showOverlay
-                        }
-                    )
-                }
-                .clickable {
-                    if (!showOverlay) {
-                        showOverlay = true
+                        )
                     }
-                }
-        )
+                    .clickable {
+                        if (!showOverlay) showOverlay = true
+                    }
+            )
+        }
 
         // Overlay for panel/bubble modes
         if (showOverlay && (mode == ReaderMode.PANEL || mode == ReaderMode.BUBBLE)) {
@@ -166,7 +155,12 @@ fun PageViewer(
 }
 
 @Composable
-private fun SinglePageLayout(imageBytes: ByteArray?, zoom: Float) {
+private fun ImageWithPanZoom(
+    imageBytes: ByteArray?,
+    zoom: Float,
+    panOffset: Offset,
+    contentScale: ContentScale = ContentScale.Fit,
+) {
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
@@ -175,12 +169,14 @@ private fun SinglePageLayout(imageBytes: ByteArray?, zoom: Float) {
             AsyncImage(
                 model = bytes,
                 contentDescription = null,
-                contentScale = ContentScale.Fit,
+                contentScale = contentScale,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
                         scaleX = zoom
                         scaleY = zoom
+                        translationX = panOffset.x
+                        translationY = panOffset.y
                     }
             )
         }
@@ -188,7 +184,12 @@ private fun SinglePageLayout(imageBytes: ByteArray?, zoom: Float) {
 }
 
 @Composable
-private fun SpreadPageLayout(imageBytes1: ByteArray?, imageBytes2: ByteArray?, zoom: Float, rtl: Boolean) {
+private fun SinglePageLayout(imageBytes: ByteArray?, zoom: Float, panOffset: Offset) {
+    ImageWithPanZoom(imageBytes, zoom, panOffset, ContentScale.Fit)
+}
+
+@Composable
+private fun SpreadPageLayout(imageBytes1: ByteArray?, imageBytes2: ByteArray?, zoom: Float, panOffset: Offset, rtl: Boolean) {
     Box(modifier = Modifier.fillMaxSize().background(ReadleBackground)) {
         Row(
             modifier = Modifier.fillMaxSize(),
@@ -197,41 +198,17 @@ private fun SpreadPageLayout(imageBytes1: ByteArray?, imageBytes2: ByteArray?, z
         ) {
             val (first, second) = if (rtl) imageBytes2 to imageBytes1 else imageBytes1 to imageBytes2
             Box(modifier = Modifier.weight(1f).background(ReadleBackground)) {
-                first?.let { bytes ->
-                    AsyncImage(
-                        model = bytes,
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                scaleX = zoom
-                                scaleY = zoom
-                            }
-                    )
-                }
+                ImageWithPanZoom(first, zoom, panOffset, ContentScale.Fit)
             }
             Box(modifier = Modifier.weight(1f).background(ReadleBackground)) {
-                second?.let { bytes ->
-                    AsyncImage(
-                        model = bytes,
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                scaleX = zoom
-                                scaleY = zoom
-                            }
-                    )
-                }
+                ImageWithPanZoom(second, zoom, panOffset, ContentScale.Fit)
             }
         }
     }
 }
 
 @Composable
-private fun ScrollPageLayout(imageBytes1: ByteArray?, imageBytes2: ByteArray?, zoom: Float) {
+private fun ScrollPageLayout(imageBytes1: ByteArray?, imageBytes2: ByteArray?, zoom: Float, panOffset: Offset) {
     val scrollState = rememberScrollState()
     Box(modifier = Modifier.fillMaxSize().background(ReadleBackground)) {
         Column(
@@ -242,32 +219,12 @@ private fun ScrollPageLayout(imageBytes1: ByteArray?, imageBytes2: ByteArray?, z
         ) {
             imageBytes1?.let { bytes ->
                 Box(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).background(ReadleBackground)) {
-                    AsyncImage(
-                        model = bytes,
-                        contentDescription = null,
-                        contentScale = ContentScale.FillWidth,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .graphicsLayer {
-                                scaleX = zoom
-                                scaleY = zoom
-                            }
-                    )
+                    ImageWithPanZoom(bytes, zoom, panOffset, ContentScale.FillWidth)
                 }
             }
             imageBytes2?.let { bytes ->
                 Box(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).background(ReadleBackground)) {
-                    AsyncImage(
-                        model = bytes,
-                        contentDescription = null,
-                        contentScale = ContentScale.FillWidth,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .graphicsLayer {
-                                scaleX = zoom
-                                scaleY = zoom
-                            }
-                    )
+                    ImageWithPanZoom(bytes, zoom, panOffset, ContentScale.FillWidth)
                 }
             }
         }
@@ -275,24 +232,12 @@ private fun ScrollPageLayout(imageBytes1: ByteArray?, imageBytes2: ByteArray?, z
 }
 
 @Composable
-private fun PanelModeLayout(imageBytes: ByteArray?, panels: List<Panel>, currentPanelIndex: Int, zoom: Float) {
+private fun PanelModeLayout(imageBytes: ByteArray?, panels: List<Panel>, currentPanelIndex: Int, zoom: Float, panOffset: Offset) {
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        imageBytes?.let { bytes ->
-            AsyncImage(
-                model = bytes,
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = zoom
-                        scaleY = zoom
-                    }
-            )
-        }
+        ImageWithPanZoom(imageBytes, zoom, panOffset, ContentScale.Fit)
         if (currentPanelIndex in panels.indices) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val panel = panels[currentPanelIndex]
@@ -319,25 +264,14 @@ private fun BubbleModeLayout(
     bubbles: List<Bubble>,
     currentBubbleIndex: Int,
     zoom: Float,
+    panOffset: Offset,
     onBubbleTap: (Bubble) -> Unit,
 ) {
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        imageBytes?.let { bytes ->
-            AsyncImage(
-                model = bytes,
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = zoom
-                        scaleY = zoom
-                    }
-            )
-        }
+        ImageWithPanZoom(imageBytes, zoom, panOffset, ContentScale.Fit)
         Canvas(modifier = Modifier.fillMaxSize()) {
             bubbles.forEachIndexed { index, bubble ->
                 val bubbleRect = Rect(
@@ -360,25 +294,8 @@ private fun BubbleModeLayout(
 }
 
 @Composable
-private fun ZoomPageLayout(imageBytes: ByteArray?, zoom: Float) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        imageBytes?.let { bytes ->
-            AsyncImage(
-                model = bytes,
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = zoom
-                        scaleY = zoom
-                    }
-            )
-        }
-    }
+private fun ZoomPageLayout(imageBytes: ByteArray?, zoom: Float, panOffset: Offset) {
+    ImageWithPanZoom(imageBytes, zoom, panOffset, ContentScale.Fit)
 }
 
 @Composable
