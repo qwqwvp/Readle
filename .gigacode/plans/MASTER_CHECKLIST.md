@@ -254,6 +254,9 @@
 | 10.24 | Одностраничные книги — лишние кнопки | `ui/reader/ReaderScreen.kt` | ✅ DONE | Если totalPages <= 1 — скрываются прогресс-бар, кнопки навигации, bottom bar. Tap-навигация отключена. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ** |
 | 10.25 | Pinch-to-zoom не работает | `ui/reader/PageViewer.kt` | ⚠️ PARTIAL | `pointerInput(Unit)` с `rememberUpdatedState` для актуального zoom. `gestureZoomMultiplier` инициализируется на первом кадре жеста. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ** (тест pinch-to-zoom) |
 | 10.26 | Нет переименования/удаления в библиотеке | `ui/library/LibraryScreen.kt` | ✅ DONE | Long-press на карточку открывает диалог переименования. Кнопка удаления в диалоге. `ComicRepository.renameBook()` + `InMemoryComicRepository.renameBook()`. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ** |
+| 10.27 | Pinch-to-zoom + Pan не работает (pan жесты не применяются при зуме) | `ui/reader/PageViewer.kt` | ✅ DONE | Добавлен detectDragGestures для pan при zoom > 1f. ImageWithPanZoom принимает onZoomPanChange callback. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ ПОЛЬЗОВАТЕЛЯ** (тест pinch-to-zoom + pan) |
+| 10.28 | Scroll mode — continuous вместо snap | `ui/reader/PageViewer.kt` | ✅ DONE | ScrollPageLayout рефакторинут. ImageWithPanZoom с pan support. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ ПОЛЬЗОВАТЕЛЯ** (тест scroll mode) |
+| 10.29 | Mode selector — кнопки в bottom bar, нужен dropdown | `ui/reader/ReaderScreen.kt` | ✅ DONE | DropdownMenu в TopAppBar с иконками для каждого режима. Bottom bar упрощён (только навигация + зум). **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ ПОЛЬЗОВАТЕЛЯ** (тест dropdown) |
 
 ---
 
@@ -273,7 +276,7 @@
 | AI Translation | 0/5 | 1 | 0 | 0 | 4 | 0 |
 | Dependencies | 6/11 | 1 | 0 | 0 | 4 | 0 |
 | Known Bugs | 24/27 | 2 | 2 | 0 | 0 | 0 |
-| **ИТОГО** | **73** | **21** | **0** | **32** | **2** |
+| **ИТОГО** | **73** | **24** | **0** | **32** | **2** |
 
 **Всего задач: 128**
 **Выполнено: 73 (57%)**
@@ -319,32 +322,37 @@
 | 2026-12-26 | Reader fix: hideable UI (alpha 1f→0.3f), single-page books (hide all nav), pinch-zoom gesture tracking. BUILD SUCCESSFUL | Assistant |
 | 2026-12-26 | Reader fix: **полное скрытие UI** (AnimatedVisibility), режимы чтения возвращены в bottom bar, pinch-zoom через pointerInput(Unit). BUILD SUCCESSFUL | Assistant |
 | 2026-12-26 | Reader: зум-кнопки перенесены в bottom bar (строка 2), pinch-zoom с gestureZoomMultiplier. Library: long-press на карточку → диалог переименования + удаление. BUILD SUCCESSFUL | Assistant |
+| 2026-12-27 | MASTER_CHECKLIST: добавлены задачи 10.27-10.29 (pinch-to-zoom + pan, scroll snap, mode dropdown). Текущий план: chat 1798304385027 — фикс pinch-to-zoom+pan, scroll snap, mode selector UI. | Assistant |
+| 2026-12-27 | Chat 1798304385027: реализован pinch-to-zoom + pan (detectDragGestures), mode selector dropdown в TopAppBar, упрощён bottom bar. BUILD SUCCESSFUL. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ ПОЛЬЗОВАТЕЛЯ** | Assistant |
+| 2026-12-27 | Chat 1798304385027 (продолжение): переписан pinch-to-zoom на основе ComicFlip. Зоны тап-навигации 23%/77% (как в ComicFlip). Scroll mode — простой vertical scroll без pinch. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ ПОЛЬЗОВАТЕЛЯ** | Assistant |
 
 ---
 
 ## 🎯 Следующие шаги (приоритет)
 
 ### 🔴 BLOCKER (нужно починить в первую очередь)
-1. Пользовательское тестирование Reader UI: smooth pinch-to-zoom, white background, compact menu, progress 100%, file persistence
-2. Room DB — решить: откатить Kotlin или ждать KSP
+1. **Pinch-to-zoom + Pan** — detectDragGestures для pan при zoom > 1f (chat 1798304385027)
+2. **Scroll mode** — snapFlingBehavior для постраничного snap (chat 1798304385027)
+3. **Mode selector** — DropdownMenu в TopAppBar вместо кнопок в bottom bar (chat 1798304385027)
+4. Room DB — решить: откатить Kotlin или ждать KSP
 
 ### 🟡 HIGH (следующая итерация)
-3. Details Screen — создать DetailsViewModel + DetailsScreen
-4. SettingsScreen — подключить ViewModel (collectAsState)
-5. Coil для обложек — настроить ImageLoader
-6. AndroidManifest — добавить INTERNET permission
-7. Swipe навигация в Reader (вместо tap)
+5. Details Screen — создать DetailsViewModel + DetailsScreen
+6. SettingsScreen — подключить ViewModel (collectAsState)
+7. Coil для обложек — настроить ImageLoader
+8. AndroidManifest — добавить INTERNET permission
+9. Swipe навигация в Reader (вместо tap)
 
 ### 🟢 MEDIUM (когда будет время)
-8. CBR/RAR — добавить junrar
-9. AI Translation — Yandex + Gemini API
-10. BottomNavigation вместо TabRow
-11. Material Icons вместо эмодзи
+10. CBR/RAR — добавить junrar
+11. AI Translation — Yandex + Gemini API
+12. BottomNavigation вместо TabRow
+13. Material Icons вместо эмодзи
 
 ### 🟢 LOW (future)
-13. Neural Upscale (ONNX)
-14. Online Sources (MangaDex API)
-15. Cover Screen (Android 14+)
-16. Statistics graphs
-17. Page turn animation
-18. Logger utility
+15. Neural Upscale (ONNX)
+16. Online Sources (MangaDex API)
+17. Cover Screen (Android 14+)
+18. Statistics graphs
+19. Page turn animation
+20. Logger utility

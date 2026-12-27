@@ -21,7 +21,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,7 +31,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.readle.app.domain.model.ArchiveFormat
@@ -69,59 +70,117 @@ fun PageViewer(
 ) {
     val bgColor = if (format == ArchiveFormat.PDF) Color.White else ReadleSurface
 
-    // Remember current values to access inside pointerInput without restart
-    val currentZoom by rememberUpdatedState(zoom)
-    val currentPan by rememberUpdatedState(panOffset)
-
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(bgColor)
     ) {
         if (mode in listOf(ReaderMode.SINGLE, ReaderMode.SPREAD, ReaderMode.ZOOM, ReaderMode.BUBBLE)) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(Unit) {
-                        // Track zoom multiplier across the gesture
-                        var gestureZoomMultiplier by mutableFloatStateOf(1f)
-                        var isGestureActive by mutableStateOf(false)
-
-                        detectTransformGestures { _, panChange, zoomChange, _ ->
-                            // First frame of gesture: zoomChange is ~1f, initialize multiplier
-                            if (!isGestureActive) {
-                                gestureZoomMultiplier = currentZoom
-                                isGestureActive = true
-                            }
-                            
-                            // Apply zoom multiplier to gesture start zoom
-                            val newZoom = (gestureZoomMultiplier * zoomChange).coerceIn(1f, 5f)
-                            val newPan = Offset(
-                                currentPan.x + panChange.x,
-                                currentPan.y + panChange.y
-                            )
-                            onZoomPanChange(newZoom, newPan)
-                        }
-                    }
-            ) {
-                when (mode) {
-                    ReaderMode.SINGLE -> SinglePageLayout(currentPageBytes, zoom, panOffset, bgColor)
-                    ReaderMode.SPREAD -> SpreadPageLayout(currentPageBytes, nextPageBytes, zoom, panOffset, rtl, bgColor)
-                    ReaderMode.ZOOM -> ZoomPageLayout(currentPageBytes, zoom, panOffset, bgColor)
-                    ReaderMode.BUBBLE -> BubbleModeLayout(currentPageBytes, bubbles, currentBubbleIndex, zoom, panOffset, bgColor, onBubbleTap)
-                    else -> SinglePageLayout(currentPageBytes, zoom, panOffset, bgColor)
-                }
-            }
+            // Zoomable page layout with pinch-to-zoom
+            ZoomablePageLayout(
+                currentPageBytes = currentPageBytes,
+                nextPageBytes = nextPageBytes,
+                mode = mode,
+                rtl = rtl,
+                panels = panels,
+                bubbles = bubbles,
+                currentBubbleIndex = currentBubbleIndex,
+                currentPanelIndex = currentPanelIndex,
+                zoom = zoom,
+                panOffset = panOffset,
+                onZoomPanChange = onZoomPanChange,
+                bgColor = bgColor,
+                onBubbleTap = onBubbleTap,
+            )
         } else {
             when (mode) {
-                ReaderMode.SCROLL -> ScrollPageLayout(currentPageBytes, nextPageBytes, zoom, panOffset, bgColor)
-                ReaderMode.PANEL -> PanelModeLayout(currentPageBytes, panels, currentPanelIndex, zoom, panOffset, bgColor)
+                ReaderMode.SCROLL -> ScrollPageLayout(
+                    imageBytes1 = currentPageBytes,
+                    imageBytes2 = nextPageBytes,
+                    bgColor = bgColor,
+                )
+                ReaderMode.PANEL -> PanelModeLayout(
+                    imageBytes = currentPageBytes,
+                    panels = panels,
+                    currentPanelIndex = currentPanelIndex,
+                    zoom = zoom,
+                    panOffset = panOffset,
+                    bgColor = bgColor,
+                )
                 else -> SinglePageLayout(currentPageBytes, zoom, panOffset, bgColor)
             }
         }
     }
 }
 
+/**
+ * Zoomable page layout with pinch-to-zoom support.
+ * Based on ComicFlip approach: detectTransformGestures for zoom,
+ * offset modifier for pan when zoomed in.
+ */
+@Composable
+private fun ZoomablePageLayout(
+    currentPageBytes: ByteArray?,
+    nextPageBytes: ByteArray?,
+    mode: ReaderMode,
+    rtl: Boolean,
+    panels: List<Panel>,
+    bubbles: List<Bubble>,
+    currentBubbleIndex: Int,
+    currentPanelIndex: Int,
+    zoom: Float,
+    panOffset: Offset,
+    onZoomPanChange: (newZoom: Float, newPan: Offset) -> Unit,
+    bgColor: Color,
+    onBubbleTap: (Bubble) -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                // Pinch-to-zoom: detectTransformGestures
+                // Only process when zoomChange is significant (not a drag)
+                var gestureStartZoom by mutableFloatStateOf(zoom)
+                var isPinching by mutableStateOf(false)
+
+                detectTransformGestures { center, panChange, zoomChange, rotationChange ->
+                    // If zoomChange is close to 1.0, this is a drag, not a pinch
+                    // Ignore drags — they should be handled by tap navigation
+                    if (kotlin.math.abs(zoomChange - 1f) < 0.02f) {
+                        isPinching = false
+                        return@detectTransformGestures
+                    }
+
+                    if (!isPinching) {
+                        gestureStartZoom = zoom
+                        isPinching = true
+                    }
+
+                    // Apply zoom
+                    val newZoom = (gestureStartZoom * zoomChange).coerceIn(1f, 5f)
+                    onZoomPanChange(newZoom, panOffset)
+                }
+            }
+    ) {
+        when (mode) {
+            ReaderMode.SINGLE, ReaderMode.ZOOM ->
+                ImageWithPanZoom(currentPageBytes, zoom, panOffset, ContentScale.Fit)
+            ReaderMode.SPREAD ->
+                SpreadPageLayout(currentPageBytes, nextPageBytes, zoom, panOffset, rtl, bgColor)
+            ReaderMode.BUBBLE ->
+                BubbleModeLayout(currentPageBytes, bubbles, currentBubbleIndex, zoom, panOffset, bgColor, onBubbleTap)
+            ReaderMode.PANEL ->
+                PanelModeLayout(currentPageBytes, panels, currentPanelIndex, zoom, panOffset, bgColor)
+            else ->
+                ImageWithPanZoom(currentPageBytes, zoom, panOffset, ContentScale.Fit)
+        }
+    }
+}
+
+/**
+ * Image with zoom via graphicsLayer and pan via offset modifier.
+ * When zoom > 1f, the image is scaled up and offset allows panning.
+ */
 @Composable
 private fun ImageWithPanZoom(
     imageBytes: ByteArray?,
@@ -130,7 +189,14 @@ private fun ImageWithPanZoom(
     contentScale: ContentScale = ContentScale.Fit,
 ) {
     Box(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                scaleX = zoom
+                scaleY = zoom
+                translationX = panOffset.x
+                translationY = panOffset.y
+            },
         contentAlignment = Alignment.Center
     ) {
         imageBytes?.let { bytes ->
@@ -140,11 +206,13 @@ private fun ImageWithPanZoom(
                 contentScale = contentScale,
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = zoom
-                        scaleY = zoom
-                        translationX = panOffset.x
-                        translationY = panOffset.y
+                    .offset {
+                        // When zoomed in, offset allows panning
+                        if (zoom > 1f) {
+                            IntOffset(panOffset.x.toInt(), panOffset.y.toInt())
+                        } else {
+                            IntOffset(0, 0)
+                        }
                     }
             )
         }
@@ -175,8 +243,16 @@ private fun SpreadPageLayout(imageBytes1: ByteArray?, imageBytes2: ByteArray?, z
     }
 }
 
+/**
+ * Scroll mode: vertical list of pages, simple scroll without pinch-to-zoom.
+ * Based on ComicFlip's cfVerticalDialog approach.
+ */
 @Composable
-private fun ScrollPageLayout(imageBytes1: ByteArray?, imageBytes2: ByteArray?, zoom: Float, panOffset: Offset, bgColor: Color) {
+private fun ScrollPageLayout(
+    imageBytes1: ByteArray?,
+    imageBytes2: ByteArray?,
+    bgColor: Color,
+) {
     val scrollState = rememberScrollState()
     Box(modifier = Modifier.fillMaxSize().background(bgColor)) {
         Column(
@@ -186,21 +262,49 @@ private fun ScrollPageLayout(imageBytes1: ByteArray?, imageBytes2: ByteArray?, z
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             imageBytes1?.let { bytes ->
-                Box(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).background(bgColor)) {
-                    ImageWithPanZoom(bytes, zoom, panOffset, ContentScale.FillWidth)
-                }
+                ScrollPageItem(bytes, bgColor)
             }
             imageBytes2?.let { bytes ->
-                Box(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).background(bgColor)) {
-                    ImageWithPanZoom(bytes, zoom, panOffset, ContentScale.FillWidth)
-                }
+                ScrollPageItem(bytes, bgColor)
             }
         }
     }
 }
 
 @Composable
-private fun PanelModeLayout(imageBytes: ByteArray?, panels: List<Panel>, currentPanelIndex: Int, zoom: Float, panOffset: Offset, bgColor: Color) {
+private fun ScrollPageItem(
+    bytes: ByteArray,
+    bgColor: Color,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .background(bgColor)
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            AsyncImage(
+                model = bytes,
+                contentDescription = null,
+                contentScale = ContentScale.FillWidth,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+@Composable
+private fun PanelModeLayout(
+    imageBytes: ByteArray?,
+    panels: List<Panel>,
+    currentPanelIndex: Int,
+    zoom: Float,
+    panOffset: Offset,
+    bgColor: Color,
+) {
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center

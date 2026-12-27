@@ -21,6 +21,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.IconButton
@@ -83,9 +85,13 @@ fun ReaderScreen(
     var zoom by remember { mutableFloatStateOf(1f) }
     var panOffset by remember { mutableStateOf(Offset.Zero) }
 
-    // Tap zone configuration (percentage of screen width)
-    val tapLeftZone = remember { mutableFloatStateOf(0.35f) }
-    val tapRightZone = remember { mutableFloatStateOf(0.65f) }
+    // Mode selector dropdown
+    var showModeMenu by remember { mutableStateOf(false) }
+
+    // Tap zone configuration — based on ComicFlip navigation zones
+    // Left 23% = previous page, Right 23% = next page, Center = toggle UI
+    val tapLeftZone = remember { mutableFloatStateOf(0.23f) }
+    val tapRightZone = remember { mutableFloatStateOf(0.77f) }
 
     val isSinglePage = totalPages <= 1
     if (!isSinglePage) {
@@ -129,12 +135,60 @@ fun ReaderScreen(
                         }
                     },
                     actions = {
+                        // Favorite
                         IconButton(onClick = {}) {
                             Text(
                                 text = if (book?.isFavorite == true) "❤" else "♡",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = if (book?.isFavorite == true) Color(0xFFFF5252) else ReadleTextPrimary
                             )
+                        }
+                        
+                        // Mode selector dropdown
+                        Box {
+                            IconButton(onClick = { showModeMenu = !showModeMenu }) {
+                                Text(
+                                    text = when (state.mode) {
+                                        ReaderMode.SINGLE -> "🖼"
+                                        ReaderMode.SPREAD -> "↔"
+                                        ReaderMode.SCROLL -> "↕"
+                                        ReaderMode.PANEL -> "▦"
+                                        ReaderMode.BUBBLE -> "◉"
+                                        ReaderMode.ZOOM -> "🔍"
+                                    },
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
+                            
+                            DropdownMenu(
+                                expanded = showModeMenu,
+                                onDismissRequest = { showModeMenu = false }
+                            ) {
+                                ReaderMode.values().forEach { mode ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(
+                                                    text = when (mode) {
+                                                        ReaderMode.SINGLE -> "🖼"
+                                                        ReaderMode.SPREAD -> "↔"
+                                                        ReaderMode.SCROLL -> "↕"
+                                                        ReaderMode.PANEL -> "▦"
+                                                        ReaderMode.BUBBLE -> "◉"
+                                                        ReaderMode.ZOOM -> "🔍"
+                                                    },
+                                                    modifier = Modifier.padding(end = 8.dp)
+                                                )
+                                                Text(mode.displayName)
+                                            }
+                                        },
+                                        onClick = {
+                                            viewModel.setMode(mode)
+                                            showModeMenu = false
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
                 )
@@ -202,7 +256,7 @@ fun ReaderScreen(
                 onDoubleTap = { showControls = !showControls },
                 leftZone = tapLeftZone.floatValue,
                 rightZone = tapRightZone.floatValue,
-                enabled = zoom <= 1f && !isSinglePage
+                enabled = !isSinglePage
             )
         }
 
@@ -227,7 +281,7 @@ fun ReaderScreen(
             }
         }
 
-        // ===== BOTTOM BAR — with zoom + modes =====
+        // ===== BOTTOM BAR — zoom controls only =====
         AnimatedVisibility(
             visible = showControls && !isSinglePage,
             enter = fadeIn(animationSpec = tween(150)),
@@ -249,7 +303,7 @@ fun ReaderScreen(
                     shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 16.dp)
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                        // Row 1: Page nav + zoom
+                        // Row 1: Page nav
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -285,16 +339,16 @@ fun ReaderScreen(
 
                         Spacer(modifier = Modifier.height(4.dp))
 
-                        // Row 2: Zoom controls + Mode buttons
+                        // Row 2: Zoom controls only (mode moved to TopAppBar dropdown)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             // Zoom controls
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 IconButton(
                                     onClick = { zoom = (zoom - 0.25f).coerceAtLeast(1f) },
@@ -310,7 +364,7 @@ fun ReaderScreen(
                                     text = "${(zoom * 100).toInt()}%",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = ReadleTextPrimary,
-                                    modifier = Modifier.padding(horizontal = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 8.dp)
                                 )
                                 IconButton(
                                     onClick = { zoom = (zoom + 0.25f).coerceAtMost(5f) },
@@ -322,41 +376,6 @@ fun ReaderScreen(
                                         color = if (zoom < 5f) ReadleTextPrimary else ReadleTextSecondary.copy(alpha = 0.3f)
                                     )
                                 }
-                            }
-
-                            // Mode buttons
-                            Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                ModeButton(
-                                    icon = "🖼", label = "Стр",
-                                    isSelected = state.mode == ReaderMode.SINGLE,
-                                    onClick = { viewModel.setMode(ReaderMode.SINGLE) }
-                                )
-                                ModeButton(
-                                    icon = "↔", label = "Разв",
-                                    isSelected = state.mode == ReaderMode.SPREAD,
-                                    onClick = { viewModel.setMode(ReaderMode.SPREAD) }
-                                )
-                                ModeButton(
-                                    icon = "↕", label = "Лента",
-                                    isSelected = state.mode == ReaderMode.SCROLL,
-                                    onClick = { viewModel.setMode(ReaderMode.SCROLL) }
-                                )
-                                ModeButton(
-                                    icon = "▦", label = "Пан",
-                                    isSelected = state.mode == ReaderMode.PANEL,
-                                    onClick = { viewModel.setMode(ReaderMode.PANEL) }
-                                )
-                                ModeButton(
-                                    icon = "◉", label = "Бабл",
-                                    isSelected = state.mode == ReaderMode.BUBBLE,
-                                    onClick = { viewModel.setMode(ReaderMode.BUBBLE) }
-                                )
                             }
                         }
                     }
@@ -387,6 +406,8 @@ private fun TapNavigationLayer(
                             onLeftTap()
                         } else if (zone > rightZone) {
                             onRightTap()
+                        } else {
+                            onDoubleTap()
                         }
                     },
                     onDoubleTap = {
