@@ -136,6 +136,35 @@ class ReaderViewModel(
 
     fun setMode(mode: ReaderMode) {
         _state.update { it.copy(mode = mode) }
+        when (mode) {
+            ReaderMode.SCROLL -> {
+                // Load ALL pages for scroll mode
+                loadAllPages()
+            }
+            ReaderMode.SPREAD -> {
+                // Preload next page for spread mode
+                if (_currentPage < _totalPages - 1) {
+                    loadPage(_currentPage + 1)
+                }
+            }
+            else -> {}
+        }
+    }
+
+    private fun loadAllPages() {
+        viewModelScope.launch {
+            _state.update { it.copy(isLoading = true) }
+            val allIndices = (0 until _totalPages).toList()
+            val deferreds = allIndices.map { index ->
+                async {
+                    if (!_state.value.pages.containsKey(index)) {
+                        loadPage(index)
+                    }
+                }
+            }
+            deferreds.forEach { it.await() }
+            _state.update { it.copy(isLoading = false) }
+        }
     }
 
     fun nextPage() {
@@ -143,6 +172,10 @@ class ReaderViewModel(
             _currentPage++
             updateProgress()
             loadPage(_currentPage)
+            // Preload next page for spread mode
+            if (_state.value.mode == ReaderMode.SPREAD && _currentPage < _totalPages - 1) {
+                loadPage(_currentPage + 1)
+            }
         }
     }
 
@@ -151,6 +184,10 @@ class ReaderViewModel(
             _currentPage--
             updateProgress()
             loadPage(_currentPage)
+            // Preload next page for spread mode
+            if (_state.value.mode == ReaderMode.SPREAD && _currentPage < _totalPages - 1) {
+                loadPage(_currentPage + 1)
+            }
         }
     }
 

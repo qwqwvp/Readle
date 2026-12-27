@@ -54,3 +54,8 @@ Thumbs.db
 # *.pdf
 # *.rar
 # *.zip
+
+# Secrets
+*.jks
+*.keystore
+local.properties

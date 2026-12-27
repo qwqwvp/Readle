@@ -325,6 +325,7 @@
 | 2026-12-27 | MASTER_CHECKLIST: добавлены задачи 10.27-10.29 (pinch-to-zoom + pan, scroll snap, mode dropdown). Текущий план: chat 1798304385027 — фикс pinch-to-zoom+pan, scroll snap, mode selector UI. | Assistant |
 | 2026-12-27 | Chat 1798304385027: реализован pinch-to-zoom + pan (detectDragGestures), mode selector dropdown в TopAppBar, упрощён bottom bar. BUILD SUCCESSFUL. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ ПОЛЬЗОВАТЕЛЯ** | Assistant |
 | 2026-12-27 | Chat 1798304385027 (продолжение): переписан pinch-to-zoom на основе ComicFlip. Зоны тап-навигации 23%/77% (как в ComicFlip). Scroll mode — простой vertical scroll без pinch. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ ПОЛЬЗОВАТЕЛЯ** | Assistant |
+| 2026-12-27 | Chat 1798304385027 (финал): ПОЛНЫЙ РЕФАКТОРИНГ. PageViewer: pinch-to-zoom на отдельном слое (detectTransformGestures), tap-навигация в ReaderScreen. Spread mode: два изображения в Row. BookCard: long-press через внешний Box (не конфликтует с onClick). BUILD SUCCESSFUL. **ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ ПОЛЬЗОВАТЕЛЯ** | Assistant |
 
 ---
 

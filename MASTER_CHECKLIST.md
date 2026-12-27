@@ -44,7 +44,30 @@
 - Scroll mode теперь показывает все загруженные страницы (lazy loading — страницы подгручаются по мере чтения)
 
 ## История изменений
-- **2026-12-27**: Фикс scroll mode (все страницы), фикс жестов (объединённый слой)
+- **2026-12-27 v1**: Фикс scroll mode (все страницы), фикс жестов (объединённый слой)
   - PageViewer: добавлен параметр `allPages`, ScrollPages рендерит все страницы
   - ReaderScreen: убраны PinchToZoomLayer + GestureOverlay, заменены на вложенные детекторы
   - Build: SUCCESS
+- **2026-12-27 v2**: Фикс scroll mode (загрузка всех страниц), фикс pan (накопление), фикс spread mode (единый graphicsLayer)
+  - ReaderViewModel: `setMode(SCROLL)` теперь вызывает `loadAllPages()` — загружает все страницы параллельно
+  - ReaderScreen: pan накапливается (`currentPan += pan`), а не заменяется
+  - ReaderScreen: два отдельных `pointerInput` блока — `detectTapGestures` (сверху) + `detectTransformGestures` (снизу)
+  - PageViewer: SpreadPages — `graphicsLayer` на Row контейнере, а не на каждом Image отдельно
+  - Build: SUCCESS
+- **2026-12-27 v3**: UI polish — скрыть зум в scroll mode, safe zones, прогресс на таблетке
+  - TopAppBar: зум-кнопки скрыты когда `mode == SCROLL`
+  - Pinch-to-zoom: safe zones по краям (15% слева/справа) — зум игнорируется, тапы работают
+  - Edge tap: safe zones 20% слева/справа для навигации
+  - BottomBar: прогресс-бар перенесён внутрь таблетки (был отдельным над таблеткой)
+  - BottomBar: высота увеличена до 72dp (было 56dp) для прогресс-бара
+  - BottomBar: подложка стала светлее (0.9f вместо 0.95f)
+  - Build: SUCCESS
+- **2026-12-27 v4**: TopAppBar → TopControls pill, 3-зонные тапы, edge-to-edge BottomBar
+  - Убран TopAppBar (фиксированный, перекрывал контент при pan)
+  - Создан TopControls pill — плавающая таблетка сверху с фоном ReadleSurface (0.95f alpha)
+  - Тап-навигация: 3 зоны через Row (лево 20% / центр 60% / право 20%)
+  - Центр 60% — без detectTapGestures, только зум
+  - BottomBar: padding horizontal = 0 (фон до краёв экрана)
+  - alpha подложки BottomBar: 0.95f (было 0.9f)
+  - Build: SUCCESS
+  - Уведомление отправлено: nPrfgNohHyKo
