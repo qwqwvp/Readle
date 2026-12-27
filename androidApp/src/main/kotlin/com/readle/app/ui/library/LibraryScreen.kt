@@ -342,18 +342,20 @@ fun BookCard(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    ElevatedCard(
-        onClick = onClick,
+    // Long-press detection layer OUTSIDE the Card to avoid onClick conflict
+    Box(
         modifier = modifier
             .pointerInput(Unit) {
                 detectTapGestures(
                     onLongPress = {
-                        // Show context menu
                         onRename()
-                    },
-                    onTap = { onClick() }
+                    }
                 )
             }
+    ) {
+        ElevatedCard(
+        onClick = onClick,
+        modifier = modifier
             .shadow(8.dp, RoundedCornerShape(16.dp)),
         colors = CardDefaults.cardColors(containerColor = ReadleSurface),
         shape = RoundedCornerShape(16.dp)
@@ -487,6 +489,7 @@ fun BookCard(
                 }
             }
         }
+    }
     }
 }
 

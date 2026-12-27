@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,14 +16,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.clickable
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -49,14 +46,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.width
 import com.readle.app.domain.model.ArchiveFormat
-import com.readle.app.domain.model.Bubble
-import com.readle.app.domain.model.Panel
 import com.readle.app.domain.model.ReaderMode
 import com.readle.app.ui.theme.ReadleBackground
 import com.readle.app.ui.theme.ReadlePrimary
-import com.readle.app.ui.theme.ReadlePrimaryLight
 import com.readle.app.ui.theme.ReadleSurface
 import com.readle.app.ui.theme.ReadleSurfaceVariant
 import com.readle.app.ui.theme.ReadleTextPrimary
@@ -84,16 +77,10 @@ fun ReaderScreen(
     var showControls by remember { mutableStateOf(true) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var panOffset by remember { mutableStateOf(Offset.Zero) }
-
-    // Mode selector dropdown
     var showModeMenu by remember { mutableStateOf(false) }
 
-    // Tap zone configuration — based on ComicFlip navigation zones
-    // Left 23% = previous page, Right 23% = next page, Center = toggle UI
-    val tapLeftZone = remember { mutableFloatStateOf(0.23f) }
-    val tapRightZone = remember { mutableFloatStateOf(0.77f) }
-
     val isSinglePage = totalPages <= 1
+
     if (!isSinglePage) {
         androidx.compose.runtime.LaunchedEffect(currentPage) {
             zoom = 1f
@@ -107,11 +94,7 @@ fun ReaderScreen(
             .background(ReadleBackground)
     ) {
         // ===== TOP BAR =====
-        AnimatedVisibility(
-            visible = showControls && !isSinglePage,
-            enter = fadeIn(animationSpec = tween(150)),
-            exit = fadeOut(animationSpec = tween(150))
-        ) {
+        if (showControls && !isSinglePage) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -135,7 +118,6 @@ fun ReaderScreen(
                         }
                     },
                     actions = {
-                        // Favorite
                         IconButton(onClick = {}) {
                             Text(
                                 text = if (book?.isFavorite == true) "❤" else "♡",
@@ -143,8 +125,6 @@ fun ReaderScreen(
                                 color = if (book?.isFavorite == true) Color(0xFFFF5252) else ReadleTextPrimary
                             )
                         }
-                        
-                        // Mode selector dropdown
                         Box {
                             IconButton(onClick = { showModeMenu = !showModeMenu }) {
                                 Text(
@@ -159,7 +139,6 @@ fun ReaderScreen(
                                     style = MaterialTheme.typography.titleMedium
                                 )
                             }
-                            
                             DropdownMenu(
                                 expanded = showModeMenu,
                                 onDismissRequest = { showModeMenu = false }
@@ -200,9 +179,6 @@ fun ReaderScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .clickable {
-                    if (!isSinglePage) showControls = !showControls
-                }
         ) {
             val currentPageData = state.pages[currentPage]
             val nextPageData = state.pages[currentPage + 1]
@@ -249,23 +225,20 @@ fun ReaderScreen(
                 }
             }
 
-            TapNavigationLayer(
-                modifier = Modifier.fillMaxSize(),
-                onLeftTap = { viewModel.previousPage() },
-                onRightTap = { viewModel.nextPage() },
-                onDoubleTap = { showControls = !showControls },
-                leftZone = tapLeftZone.floatValue,
-                rightZone = tapRightZone.floatValue,
-                enabled = !isSinglePage
-            )
+            // ===== TAP NAVIGATION LAYER (on top of PageViewer) =====
+            if (!isSinglePage) {
+                TapNavigationLayer(
+                    modifier = Modifier.fillMaxSize(),
+                    onLeftTap = { viewModel.previousPage() },
+                    onRightTap = { viewModel.nextPage() },
+                    onCenterTap = { showControls = !showControls },
+                    enabled = true
+                )
+            }
         }
 
         // ===== PROGRESS BAR =====
-        AnimatedVisibility(
-            visible = showControls && !isSinglePage,
-            enter = fadeIn(animationSpec = tween(150)),
-            exit = fadeOut(animationSpec = tween(150))
-        ) {
+        if (showControls && !isSinglePage) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -281,12 +254,8 @@ fun ReaderScreen(
             }
         }
 
-        // ===== BOTTOM BAR — zoom controls only =====
-        AnimatedVisibility(
-            visible = showControls && !isSinglePage,
-            enter = fadeIn(animationSpec = tween(150)),
-            exit = fadeOut(animationSpec = tween(150))
-        ) {
+        // ===== BOTTOM BAR =====
+        if (showControls && !isSinglePage) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -303,7 +272,6 @@ fun ReaderScreen(
                     shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 16.dp)
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                        // Row 1: Page nav
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -339,13 +307,11 @@ fun ReaderScreen(
 
                         Spacer(modifier = Modifier.height(4.dp))
 
-                        // Row 2: Zoom controls only (mode moved to TopAppBar dropdown)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // Zoom controls
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -390,67 +356,25 @@ private fun TapNavigationLayer(
     modifier: Modifier = Modifier,
     onLeftTap: () -> Unit,
     onRightTap: () -> Unit,
-    onDoubleTap: () -> Unit,
-    leftZone: Float,
-    rightZone: Float,
+    onCenterTap: () -> Unit,
     enabled: Boolean,
 ) {
     Box(
         modifier = modifier
-            .pointerInput(enabled, leftZone, rightZone) {
+            .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
                 detectTapGestures(
                     onTap = { offset ->
                         val zone = offset.x / size.width
-                        if (zone < leftZone) {
+                        if (zone < 0.35f) {
                             onLeftTap()
-                        } else if (zone > rightZone) {
+                        } else if (zone > 0.65f) {
                             onRightTap()
                         } else {
-                            onDoubleTap()
+                            onCenterTap()
                         }
-                    },
-                    onDoubleTap = {
-                        onDoubleTap()
                     }
                 )
             }
     )
-}
-
-@Composable
-fun ModeButton(
-    icon: String,
-    label: String,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 2.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(
-                    if (isSelected) ReadlePrimary.copy(alpha = 0.2f) else Color.Transparent
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = icon,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (isSelected) ReadlePrimary else ReadleTextSecondary
-            )
-        }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = if (isSelected) ReadlePrimary else ReadleTextSecondary,
-            fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal
-        )
-    }
 }

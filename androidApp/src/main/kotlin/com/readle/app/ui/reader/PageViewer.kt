@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -46,6 +45,7 @@ import com.readle.app.ui.theme.ReadleSurface
 import com.readle.app.ui.theme.ReadleTextPrimary
 import com.readle.app.ui.theme.ReadleTextSecondary
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.offset
 
 @Composable
 fun PageViewer(
@@ -70,107 +70,46 @@ fun PageViewer(
 ) {
     val bgColor = if (format == ArchiveFormat.PDF) Color.White else ReadleSurface
 
+    // Pinch-to-zoom: detectTransformGestures on OUTER layer (only for zoomable modes)
+    // This is a separate layer from tap navigation
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(bgColor)
     ) {
-        if (mode in listOf(ReaderMode.SINGLE, ReaderMode.SPREAD, ReaderMode.ZOOM, ReaderMode.BUBBLE)) {
-            // Zoomable page layout with pinch-to-zoom
-            ZoomablePageLayout(
-                currentPageBytes = currentPageBytes,
-                nextPageBytes = nextPageBytes,
-                mode = mode,
-                rtl = rtl,
-                panels = panels,
-                bubbles = bubbles,
-                currentBubbleIndex = currentBubbleIndex,
-                currentPanelIndex = currentPanelIndex,
-                zoom = zoom,
-                panOffset = panOffset,
-                onZoomPanChange = onZoomPanChange,
-                bgColor = bgColor,
-                onBubbleTap = onBubbleTap,
+        // ===== LAYER 1: Pinch-to-zoom (separate from tap navigation) =====
+        if (mode in listOf(ReaderMode.SINGLE, ReaderMode.SPREAD, ReaderMode.ZOOM)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        var startZoom by mutableFloatStateOf(zoom)
+                        var isPinching by mutableStateOf(false)
+
+                        detectTransformGestures { _, _, zoomChange, _ ->
+                            if (!isPinching) {
+                                startZoom = zoom
+                                isPinching = true
+                            }
+                            val newZoom = (startZoom * zoomChange).coerceIn(1f, 5f)
+                            onZoomPanChange(newZoom, panOffset)
+                        }
+                    }
             )
-        } else {
-            when (mode) {
-                ReaderMode.SCROLL -> ScrollPageLayout(
-                    imageBytes1 = currentPageBytes,
-                    imageBytes2 = nextPageBytes,
-                    bgColor = bgColor,
-                )
-                ReaderMode.PANEL -> PanelModeLayout(
-                    imageBytes = currentPageBytes,
-                    panels = panels,
-                    currentPanelIndex = currentPanelIndex,
-                    zoom = zoom,
-                    panOffset = panOffset,
-                    bgColor = bgColor,
-                )
-                else -> SinglePageLayout(currentPageBytes, zoom, panOffset, bgColor)
-            }
         }
-    }
-}
 
-/**
- * Zoomable page layout with pinch-to-zoom support.
- * Based on ComicFlip approach: detectTransformGestures for zoom,
- * offset modifier for pan when zoomed in.
- */
-@Composable
-private fun ZoomablePageLayout(
-    currentPageBytes: ByteArray?,
-    nextPageBytes: ByteArray?,
-    mode: ReaderMode,
-    rtl: Boolean,
-    panels: List<Panel>,
-    bubbles: List<Bubble>,
-    currentBubbleIndex: Int,
-    currentPanelIndex: Int,
-    zoom: Float,
-    panOffset: Offset,
-    onZoomPanChange: (newZoom: Float, newPan: Offset) -> Unit,
-    bgColor: Color,
-    onBubbleTap: (Bubble) -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .pointerInput(Unit) {
-                // Pinch-to-zoom: detectTransformGestures
-                // Only process when zoomChange is significant (not a drag)
-                var gestureStartZoom by mutableFloatStateOf(zoom)
-                var isPinching by mutableStateOf(false)
-
-                detectTransformGestures { center, panChange, zoomChange, rotationChange ->
-                    // If zoomChange is close to 1.0, this is a drag, not a pinch
-                    // Ignore drags — they should be handled by tap navigation
-                    if (kotlin.math.abs(zoomChange - 1f) < 0.02f) {
-                        isPinching = false
-                        return@detectTransformGestures
-                    }
-
-                    if (!isPinching) {
-                        gestureStartZoom = zoom
-                        isPinching = true
-                    }
-
-                    // Apply zoom
-                    val newZoom = (gestureStartZoom * zoomChange).coerceIn(1f, 5f)
-                    onZoomPanChange(newZoom, panOffset)
-                }
-            }
-    ) {
+        // ===== LAYER 2: Page content with zoom + pan =====
         when (mode) {
             ReaderMode.SINGLE, ReaderMode.ZOOM ->
                 ImageWithPanZoom(currentPageBytes, zoom, panOffset, ContentScale.Fit)
             ReaderMode.SPREAD ->
                 SpreadPageLayout(currentPageBytes, nextPageBytes, zoom, panOffset, rtl, bgColor)
-            ReaderMode.BUBBLE ->
-                BubbleModeLayout(currentPageBytes, bubbles, currentBubbleIndex, zoom, panOffset, bgColor, onBubbleTap)
+            ReaderMode.SCROLL ->
+                ScrollPageLayout(currentPageBytes, nextPageBytes, bgColor)
             ReaderMode.PANEL ->
                 PanelModeLayout(currentPageBytes, panels, currentPanelIndex, zoom, panOffset, bgColor)
+            ReaderMode.BUBBLE ->
+                BubbleModeLayout(currentPageBytes, bubbles, currentBubbleIndex, zoom, panOffset, bgColor, onBubbleTap)
             else ->
                 ImageWithPanZoom(currentPageBytes, zoom, panOffset, ContentScale.Fit)
         }
@@ -179,7 +118,6 @@ private fun ZoomablePageLayout(
 
 /**
  * Image with zoom via graphicsLayer and pan via offset modifier.
- * When zoom > 1f, the image is scaled up and offset allows panning.
  */
 @Composable
 private fun ImageWithPanZoom(
@@ -207,7 +145,6 @@ private fun ImageWithPanZoom(
                 modifier = Modifier
                     .fillMaxSize()
                     .offset {
-                        // When zoomed in, offset allows panning
                         if (zoom > 1f) {
                             IntOffset(panOffset.x.toInt(), panOffset.y.toInt())
                         } else {
@@ -219,13 +156,18 @@ private fun ImageWithPanZoom(
     }
 }
 
+/**
+ * Spread mode: two pages side by side.
+ */
 @Composable
-private fun SinglePageLayout(imageBytes: ByteArray?, zoom: Float, panOffset: Offset, bgColor: Color) {
-    ImageWithPanZoom(imageBytes, zoom, panOffset, ContentScale.Fit)
-}
-
-@Composable
-private fun SpreadPageLayout(imageBytes1: ByteArray?, imageBytes2: ByteArray?, zoom: Float, panOffset: Offset, rtl: Boolean, bgColor: Color) {
+private fun SpreadPageLayout(
+    imageBytes1: ByteArray?,
+    imageBytes2: ByteArray?,
+    zoom: Float,
+    panOffset: Offset,
+    rtl: Boolean,
+    bgColor: Color,
+) {
     Box(modifier = Modifier.fillMaxSize().background(bgColor)) {
         Row(
             modifier = Modifier.fillMaxSize(),
@@ -244,8 +186,7 @@ private fun SpreadPageLayout(imageBytes1: ByteArray?, imageBytes2: ByteArray?, z
 }
 
 /**
- * Scroll mode: vertical list of pages, simple scroll without pinch-to-zoom.
- * Based on ComicFlip's cfVerticalDialog approach.
+ * Scroll mode: vertical list of pages.
  */
 @Composable
 private fun ScrollPageLayout(
@@ -361,70 +302,6 @@ private fun BubbleModeLayout(
                     size = bubbleRect.size,
                     style = Stroke(width = strokeWidth)
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ZoomPageLayout(imageBytes: ByteArray?, zoom: Float, panOffset: Offset, bgColor: Color) {
-    ImageWithPanZoom(imageBytes, zoom, panOffset, ContentScale.Fit)
-}
-
-@Composable
-private fun Overlay(
-    panels: List<Panel>,
-    bubbles: List<Bubble>,
-    currentPanelIndex: Int,
-    currentBubbleIndex: Int,
-    mode: ReaderMode,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
-) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.BottomCenter
-    ) {
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 16.dp)
-                .padding(bottom = 16.dp),
-            colors = CardDefaults.cardColors(containerColor = ReadleSurface.copy(alpha = 0.95f)),
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (mode == ReaderMode.PANEL)
-                            "Панель ${currentPanelIndex + 1} / ${panels.size}"
-                        else
-                            "Бабл ${currentBubbleIndex + 1} / ${bubbles.size}",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = ReadleTextPrimary
-                    )
-                    Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                        IconButton(
-                            onClick = onPrevious,
-                            enabled = (mode == ReaderMode.PANEL && currentPanelIndex > 0) ||
-                                      (mode == ReaderMode.BUBBLE && currentBubbleIndex > 0)
-                        ) {
-                            Text("‹", style = MaterialTheme.typography.titleLarge, color = ReadleTextPrimary)
-                        }
-                        IconButton(
-                            onClick = onNext,
-                            enabled = (mode == ReaderMode.PANEL && currentPanelIndex < panels.size - 1) ||
-                                      (mode == ReaderMode.BUBBLE && currentBubbleIndex < bubbles.size - 1)
-                        ) {
-                            Text("›", style = MaterialTheme.typography.titleLarge, color = ReadleTextPrimary)
-                        }
-                    }
-                }
             }
         }
     }
